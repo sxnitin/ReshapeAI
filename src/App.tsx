@@ -248,16 +248,21 @@ function Rail({
 }) {
   return (
     <aside className="rail">
-      <button className="monogram" onClick={() => onNavigate("create")} aria-label="Reshape home">
-        <span>R</span>
-      </button>
+      <div className="rail-brand">
+        <button className="monogram" onClick={() => onNavigate("create")} aria-label="Reshape home">
+          <span>R</span>
+        </button>
+        <span className="brand-pulse" />
+      </div>
       <nav>
+        <span className="rail-section-label">WORKSPACE</span>
         <button
           className={
             view === "create" || view === "generating" || view === "review" ? "active" : ""
           }
           onClick={() => onNavigate("create")}
           data-label="Create studio"
+          aria-label="Create studio"
         >
           <Icon name="create" />
         </button>
@@ -265,16 +270,23 @@ function Rail({
           className={view === "history" ? "active" : ""}
           onClick={() => onNavigate("history")}
           data-label="History archive"
+          aria-label="History archive"
         >
           <Icon name="history" />
         </button>
-        <button onClick={onCustom} data-label="Custom templates">
+        <span className="rail-divider" />
+        <button onClick={onCustom} data-label="Custom templates" aria-label="Custom templates">
           <Icon name="frame" />
         </button>
       </nav>
       <div className="rail-bottom">
-        <div className="pro-dot" data-label="Unlimited Pro" />
-        <div className="avatar">AM</div>
+        <button className="plan-badge" data-label="Unlimited Pro" aria-label="Unlimited Pro plan">
+          <span>∞</span>
+        </button>
+        <button className="avatar" data-label="Account settings" aria-label="Account settings">
+          AM
+          <i />
+        </button>
       </div>
     </aside>
   );
@@ -359,9 +371,9 @@ function CreateStudio({
           <h1>One master. Every format.</h1>
           <p>AI-powered resizing that protects what matters and expands what’s possible.</p>
         </div>
-        <button className="ghost-btn">
+        <div className="ghost-btn">
           <span className="status-dot" /> System ready <Icon name="dots" />
-        </button>
+        </div>
       </header>
 
       <section className="workspace-section upload-section">
