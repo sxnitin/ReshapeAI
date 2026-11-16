@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-type View = "create" | "generating" | "review" | "history";
+type View = "create" | "generating" | "review" | "history" | "templates";
 type Size = {
   id: string;
   name: string;
@@ -10,6 +10,8 @@ type Size = {
   ratio: string;
   group: string;
   custom?: boolean;
+  safe?: number;
+  rule?: string;
 };
 
 const SAMPLE =
@@ -101,6 +103,45 @@ const baseSizes: Size[] = [
     h: 600,
     ratio: "3.2:1",
     group: "YouTube & Web Display",
+  },
+];
+
+const starterTemplates: Size[] = [
+  {
+    id: "custom-tiktok",
+    name: "TikTok Spark Ad",
+    platform: "Custom",
+    w: 1080,
+    h: 1920,
+    ratio: "9:16",
+    group: "Custom Sizes",
+    custom: true,
+    safe: 14,
+    rule: "Keep product and headline above the bottom UI zone.",
+  },
+  {
+    id: "custom-retail",
+    name: "Retail Media Banner",
+    platform: "Custom",
+    w: 1440,
+    h: 480,
+    ratio: "3:1",
+    group: "Custom Sizes",
+    custom: true,
+    safe: 8,
+    rule: "Keep the product in the right third and preserve logo scale.",
+  },
+  {
+    id: "custom-email",
+    name: "Email Feature Block",
+    platform: "Custom",
+    w: 1200,
+    h: 800,
+    ratio: "3:2",
+    group: "Custom Sizes",
+    custom: true,
+    safe: 10,
+    rule: "Prioritize centered composition and readable headline contrast.",
   },
 ];
 
@@ -219,6 +260,12 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
         <circle cx="19" cy="12" r="1" />
       </>
     ),
+    collapse: (
+      <>
+        <path d="m14 7-5 5 5 5" />
+        <path d="M20 4v16" />
+      </>
+    ),
   };
   return (
     <svg
@@ -240,11 +287,13 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
 function Rail({
   view,
   onNavigate,
-  onCustom,
+  expanded,
+  onToggleExpanded,
 }: {
   view: View;
   onNavigate: (v: View) => void;
-  onCustom: () => void;
+  expanded: boolean;
+  onToggleExpanded: () => void;
 }) {
   return (
     <aside className="rail">
@@ -253,6 +302,10 @@ function Rail({
           <span>R</span>
         </button>
         <span className="brand-pulse" />
+        <button className="brand-wordmark" onClick={() => onNavigate("create")}>
+          <strong>RESHAPE</strong>
+          <small>CREATIVE AI</small>
+        </button>
       </div>
       <nav>
         <span className="rail-section-label">WORKSPACE</span>
@@ -261,31 +314,70 @@ function Rail({
             view === "create" || view === "generating" || view === "review" ? "active" : ""
           }
           onClick={() => onNavigate("create")}
-          data-label="Create studio"
+          data-label={expanded ? undefined : "Create studio"}
           aria-label="Create studio"
         >
           <Icon name="create" />
+          <span className="nav-copy">
+            <strong>Create</strong>
+            <small>New resize batch</small>
+          </span>
         </button>
         <button
           className={view === "history" ? "active" : ""}
           onClick={() => onNavigate("history")}
-          data-label="History archive"
+          data-label={expanded ? undefined : "History archive"}
           aria-label="History archive"
         >
           <Icon name="history" />
+          <span className="nav-copy">
+            <strong>History</strong>
+            <small>Previous generations</small>
+          </span>
         </button>
         <span className="rail-divider" />
-        <button onClick={onCustom} data-label="Custom templates" aria-label="Custom templates">
+        <button
+          className={view === "templates" ? "active" : ""}
+          onClick={() => onNavigate("templates")}
+          data-label={expanded ? undefined : "Custom templates"}
+          aria-label="Custom templates"
+        >
           <Icon name="frame" />
+          <span className="nav-copy">
+            <strong>Templates</strong>
+            <small>Custom formats</small>
+          </span>
         </button>
       </nav>
       <div className="rail-bottom">
-        <button className="plan-badge" data-label="Unlimited Pro" aria-label="Unlimited Pro plan">
+        <button
+          className="plan-badge"
+          data-label={expanded ? undefined : "Unlimited Pro"}
+          aria-label="Unlimited Pro plan"
+        >
           <span>∞</span>
+          <span className="plan-copy">
+            <strong>Unlimited Pro</strong>
+            <small>Active plan</small>
+          </span>
         </button>
-        <button className="avatar" data-label="Account settings" aria-label="Account settings">
-          AM
-          <i />
+        <div className="account-row">
+          <button
+            className="avatar"
+            data-label={expanded ? undefined : "Account settings"}
+            aria-label="Account settings"
+          >
+            AM
+            <i />
+          </button>
+          <span className="account-copy">
+            <strong>Alex Morgan</strong>
+            <small>Creative Director</small>
+          </span>
+        </div>
+        <button className="collapse-button" onClick={onToggleExpanded}>
+          <Icon name="collapse" size={16} />
+          <span>Collapse sidebar</span>
         </button>
       </div>
     </aside>
@@ -365,14 +457,8 @@ function CreateStudio({
     <main className="main create-main">
       <header className="page-header">
         <div>
-          <div className="eyebrow">
-            <span /> Adaptive Creative Studio
-          </div>
           <h1>One master. Every format.</h1>
           <p>AI-powered resizing that protects what matters and expands what’s possible.</p>
-        </div>
-        <div className="ghost-btn">
-          <span className="status-dot" /> System ready <Icon name="dots" />
         </div>
       </header>
 
@@ -800,19 +886,8 @@ function History({
     <main className="main history-main">
       <header className="page-header history-header">
         <div>
-          <div className="eyebrow">
-            <span /> Creative archive
-          </div>
           <h1>Generation history</h1>
           <p>Return to any campaign, inspect its outputs, or re-download the pack.</p>
-        </div>
-        <div className="archive-count">
-          <strong>42</strong>
-          <span>
-            RUNS
-            <br />
-            THIS MONTH
-          </span>
         </div>
       </header>
       <div className="filter-bar">
@@ -884,11 +959,119 @@ function History({
   );
 }
 
+function Templates({
+  templates,
+  onCreate,
+  onUse,
+  onDelete,
+}: {
+  templates: Size[];
+  onCreate: () => void;
+  onUse: (id: string) => void;
+  onDelete: (id: string) => void;
+}) {
+  return (
+    <main className="main templates-main">
+      <header className="page-header templates-header">
+        <div>
+          <h1>Custom templates</h1>
+          <p>Manage reusable dimensions, safe zones, and AI composition rules.</p>
+        </div>
+        <button className="create-template-button" onClick={onCreate}>
+          <Icon name="plus" size={16} /> Create custom template
+        </button>
+      </header>
+
+      <div className="template-overview">
+        <div>
+          <strong>{templates.length}</strong>
+          <span>Saved templates</span>
+        </div>
+        <div>
+          <strong>{templates.reduce((total, template) => total + (template.safe || 0), 0)}%</strong>
+          <span>Combined safe margins</span>
+        </div>
+        <p>
+          Templates appear automatically in the target format selector and can be added to any new
+          generation batch.
+        </p>
+      </div>
+
+      <div className="templates-toolbar">
+        <div>
+          <h2>Your templates</h2>
+          <span>Reusable across every campaign</span>
+        </div>
+        <code>UPDATED JUST NOW</code>
+      </div>
+
+      <div className="template-grid">
+        {templates.map((template) => (
+          <article className="template-card" key={template.id}>
+            <div className="template-preview">
+              <div
+                className="template-frame"
+                style={{ aspectRatio: Math.max(0.58, Math.min(2.4, template.w / template.h)) }}
+              >
+                <div style={{ inset: `${template.safe || 10}%` }}>
+                  <span>SAFE</span>
+                </div>
+                <i />
+                <b>{template.ratio}</b>
+              </div>
+            </div>
+            <div className="template-card-body">
+              <div className="template-card-heading">
+                <div>
+                  <span>CUSTOM FORMAT</span>
+                  <h3>{template.name}</h3>
+                </div>
+                <button aria-label={`More options for ${template.name}`}>
+                  <Icon name="dots" />
+                </button>
+              </div>
+              <code>
+                {template.w} × {template.h} PX · {template.ratio}
+              </code>
+              <div className="template-rule">
+                <Icon name="frame" size={14} />
+                <p>{template.rule || "Standard subject protection and balanced composition."}</p>
+              </div>
+              <div className="template-meta">
+                <span>
+                  <i /> {template.safe || 10}% safe margin
+                </span>
+                <span>Ready to use</span>
+              </div>
+            </div>
+            <footer>
+              <button className="delete-template" onClick={() => onDelete(template.id)}>
+                Delete
+              </button>
+              <button className="use-template" onClick={() => onUse(template.id)}>
+                Use template <span>→</span>
+              </button>
+            </footer>
+          </article>
+        ))}
+        <button className="new-template-card" onClick={onCreate}>
+          <span>
+            <Icon name="plus" size={20} />
+          </span>
+          <strong>Create a new template</strong>
+          <small>Set dimensions, safe zones, and an AI rule</small>
+        </button>
+      </div>
+    </main>
+  );
+}
+
 function CustomModal({ onClose, onSave }: { onClose: () => void; onSave: (s: Size) => void }) {
   const [name, setName] = useState("TikTok Spark Ad");
   const [w, setW] = useState(1080);
   const [h, setH] = useState(1920);
   const [margin, setMargin] = useState(12);
+  const [rule, setRule] = useState("");
   return (
     <div
       className="modal-backdrop"
@@ -943,7 +1126,11 @@ function CustomModal({ onClose, onSave }: { onClose: () => void; onSave: (s: Siz
             </label>
             <label>
               Custom AI rule <span className="optional">OPTIONAL</span>
-              <textarea placeholder="e.g. Never place copy in the bottom 20%..." />
+              <textarea
+                value={rule}
+                onChange={(e) => setRule(e.target.value)}
+                placeholder="e.g. Never place copy in the bottom 20%..."
+              />
             </label>
           </div>
           <div className="safe-preview">
@@ -978,6 +1165,8 @@ function CustomModal({ onClose, onSave }: { onClose: () => void; onSave: (s: Siz
                 ratio: `${(w / h).toFixed(2)}:1`,
                 group: "Custom Sizes",
                 custom: true,
+                safe: margin,
+                rule: rule || "Protect the subject and keep all key content inside the safe area.",
               })
             }
           >
@@ -993,12 +1182,13 @@ export default function App() {
   const [view, setView] = useState<View>("create");
   const [loaded, setLoaded] = useState(false);
   const [image, setImage] = useState(SAMPLE);
-  const [sizes, setSizes] = useState<Size[]>(baseSizes);
+  const [sizes, setSizes] = useState<Size[]>([...baseSizes, ...starterTemplates]);
   const [selected, setSelected] = useState<Set<string>>(defaultSelected);
   const [progress, setProgress] = useState(0);
   const [modal, setModal] = useState(false);
   const [toast, setToast] = useState("");
   const [run, setRun] = useState(42);
+  const [sidebarExpanded, setSidebarExpanded] = useState(false);
 
   const selectedSizes = useMemo(() => sizes.filter((s) => selected.has(s.id)), [sizes, selected]);
   useEffect(() => {
@@ -1027,8 +1217,13 @@ export default function App() {
   };
   const navigate = (v: View) => setView(v);
   return (
-    <div className="app-shell">
-      <Rail view={view} onNavigate={navigate} onCustom={() => setModal(true)} />
+    <div className={`app-shell ${sidebarExpanded ? "sidebar-expanded" : ""}`}>
+      <Rail
+        view={view}
+        onNavigate={navigate}
+        expanded={sidebarExpanded}
+        onToggleExpanded={() => setSidebarExpanded((value) => !value)}
+      />
       {view === "create" && (
         <CreateStudio
           sizes={sizes}
@@ -1069,6 +1264,26 @@ export default function App() {
           onToast={setToast}
         />
       )}
+      {view === "templates" && (
+        <Templates
+          templates={sizes.filter((size) => size.custom)}
+          onCreate={() => setModal(true)}
+          onUse={(id) => {
+            setSelected((previous) => new Set([...previous, id]));
+            setView("create");
+            setToast("Template added to your target formats");
+          }}
+          onDelete={(id) => {
+            setSizes((previous) => previous.filter((size) => size.id !== id));
+            setSelected((previous) => {
+              const next = new Set(previous);
+              next.delete(id);
+              return next;
+            });
+            setToast("Custom template removed");
+          }}
+        />
+      )}
       {modal && (
         <CustomModal
           onClose={() => setModal(false)}
@@ -1076,8 +1291,8 @@ export default function App() {
             setSizes((prev) => [...prev, s]);
             setSelected((prev) => new Set([...prev, s.id]));
             setModal(false);
-            setView("create");
-            setToast("Custom format added to your studio");
+            setView(view === "templates" ? "templates" : "create");
+            setToast("Custom template saved");
           }}
         />
       )}
@@ -1087,7 +1302,7 @@ export default function App() {
             <Icon name="check" size={14} />
           </span>
           <div>
-            <strong>Export complete</strong>
+            <strong>Action complete</strong>
             <small>{toast}</small>
           </div>
           <button onClick={() => setToast("")}>
