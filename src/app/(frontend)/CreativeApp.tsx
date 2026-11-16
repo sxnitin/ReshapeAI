@@ -1466,6 +1466,54 @@ function Settings({
   )
 }
 
+function ApiKeyRequiredModal({ onClose, onSetup }: { onClose: () => void; onSetup: () => void }) {
+  return (
+    <div
+      className="modal-backdrop api-key-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div
+        className="api-key-required-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="api-key-title"
+      >
+        <button className="api-key-modal-close" onClick={onClose} aria-label="Close">
+          <Icon name="close" size={17} />
+        </button>
+        <div className="api-key-modal-icon">
+          <Icon name="settings" size={22} />
+          <i />
+        </div>
+        <span className="api-key-modal-kicker">SETUP REQUIRED</span>
+        <h2 id="api-key-title">API key not connected</h2>
+        <p>
+          Connect your image generation API key before creating adaptive formats. Your key stays
+          server-side and can be removed at any time.
+        </p>
+        <div className="api-key-status-row">
+          <div className="provider-logo">O</div>
+          <div>
+            <strong>OpenAI GPT Image</strong>
+            <small>Required for image adaptation</small>
+          </div>
+          <span>
+            <i /> NOT CONNECTED
+          </span>
+        </div>
+        <footer>
+          <button onClick={onClose}>Not now</button>
+          <button className="setup-api-key-button" onClick={onSetup}>
+            Set up API key
+          </button>
+        </footer>
+      </div>
+    </div>
+  )
+}
+
 function CustomModal({ onClose, onSave }: { onClose: () => void; onSave: (s: Size) => void }) {
   const [name, setName] = useState('TikTok Spark Ad')
   const [w, setW] = useState(1080)
@@ -1597,6 +1645,7 @@ export default function App({
   const [selected, setSelected] = useState<Set<string>>(defaultSelected)
   const [progress, setProgress] = useState(0)
   const [modal, setModal] = useState(false)
+  const [apiKeyModal, setApiKeyModal] = useState(false)
   const [toast, setToast] = useState('')
   const [sidebarExpanded, setSidebarExpanded] = useState(false)
 
@@ -1625,8 +1674,7 @@ export default function App({
   const beginGeneration = async () => {
     const access = await verifyGenerationAccess()
     if (!access.success) {
-      setToast(access.message)
-      setView('settings')
+      setApiKeyModal(true)
       return
     }
     const request = new FormData()
@@ -1650,8 +1698,13 @@ export default function App({
     setView('generating')
     const result = await generateAdaptiveCreatives(request)
     if (!result.success) {
-      setToast(result.message)
-      setView(result.message.toLowerCase().includes('key') ? 'settings' : 'create')
+      if (result.message.toLowerCase().includes('key')) {
+        setApiKeyModal(true)
+        setView('create')
+      } else {
+        setToast(result.message)
+        setView('create')
+      }
       return
     }
     setGeneratedImages(
@@ -1759,6 +1812,15 @@ export default function App({
             setModal(false)
             setView(view === 'templates' ? 'templates' : 'create')
             setToast('Custom template saved')
+          }}
+        />
+      )}
+      {apiKeyModal && (
+        <ApiKeyRequiredModal
+          onClose={() => setApiKeyModal(false)}
+          onSetup={() => {
+            setApiKeyModal(false)
+            setView('settings')
           }}
         />
       )}
