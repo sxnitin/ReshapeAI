@@ -1226,7 +1226,7 @@ function Templates({
                 Delete
               </button>
               <button className="use-template" onClick={() => onUse(template.id)}>
-                Use template <span>→</span>
+                Use template
               </button>
             </footer>
           </article>
@@ -1259,8 +1259,7 @@ function CustomModal({ onClose, onSave }: { onClose: () => void; onSave: (s: Siz
       <div className="modal">
         <header>
           <div>
-            <span className="modal-kicker">CUSTOM TEMPLATE</span>
-            <h2>Build a format</h2>
+            <h2>Create Custom Template</h2>
             <p>Define the canvas and teach AI where to keep key elements.</p>
           </div>
           <button onClick={onClose}>
@@ -1347,7 +1346,7 @@ function CustomModal({ onClose, onSave }: { onClose: () => void; onSave: (s: Siz
               })
             }
           >
-            Save custom format <span>→</span>
+            Save custom format
           </button>
         </footer>
       </div>
