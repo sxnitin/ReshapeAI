@@ -528,22 +528,24 @@ function CreateStudio({
             <div className="upload-icon">
               <Icon name="upload" size={22} />
             </div>
-            <div>
-              <strong>Drop single or multiple master creatives here</strong>
-              <span>PNG, JPG or WEBP · up to 4K</span>
+            <div className="upload-copy">
+              <strong>Drop your master creative here</strong>
+              <span>
+                We’ll analyze the layout, protect key elements, and adapt it intelligently.
+              </span>
             </div>
             <div className="drop-actions">
-              <button className="browse-btn">Browse files</button>
-              <span>or</span>
-              <button
-                className="sample-btn"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onLoad()
-                }}
-              >
-                <Icon name="create" size={15} /> Load sample D2C ad
+              <button className="browse-btn">
+                <Icon name="upload" size={15} />
+                Choose creative
               </button>
+            </div>
+            <div className="upload-formats">
+              <span>PNG</span>
+              <span>JPG</span>
+              <span>WEBP</span>
+              <i />
+              <small>Up to 4K · 10 MB maximum</small>
             </div>
           </div>
         ) : (

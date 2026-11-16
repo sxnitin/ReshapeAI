@@ -3848,6 +3848,135 @@ button:active:not(:disabled) {
     margin-top: 20px;
   }
 }
+
+/* Focused master creative uploader */
+.dropzone {
+  min-height: 270px;
+  flex-direction: column;
+  gap: 0;
+  padding: 36px 24px 30px;
+  text-align: center;
+}
+
+.dropzone::after {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.025);
+  border-radius: 11px;
+  pointer-events: none;
+}
+
+.dropzone .upload-icon {
+  width: 54px;
+  height: 54px;
+  margin-bottom: 17px;
+  border-color: rgba(212, 255, 51, 0.18);
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(212, 255, 51, 0.08), rgba(212, 255, 51, 0.02)), #151518;
+  color: var(--lime);
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.06),
+    0 12px 30px rgba(0, 0, 0, 0.2);
+}
+
+.upload-copy {
+  position: relative;
+  z-index: 1;
+}
+
+.dropzone .upload-copy strong {
+  margin-bottom: 8px;
+  color: #f2f2f4;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+}
+
+.dropzone .upload-copy span {
+  display: block;
+  max-width: 470px;
+  color: #72727d;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.dropzone .drop-actions {
+  margin: 21px 0 18px;
+}
+
+.dropzone .browse-btn {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: #1c1c22;
+  color: #e8e8ec;
+  font-size: 10px;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px rgba(255, 255, 255, 0.055),
+    0 8px 20px rgba(0, 0, 0, 0.16);
+}
+
+.dropzone:hover .browse-btn {
+  border-color: rgba(212, 255, 51, 0.26);
+  background: #22231d;
+  color: var(--lime);
+}
+
+.upload-formats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.dropzone .upload-formats span {
+  padding: 4px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.025);
+  color: #70707b;
+  font: 500 6px 'JetBrains Mono';
+  letter-spacing: 0.04em;
+}
+
+.upload-formats i {
+  width: 1px;
+  height: 13px;
+  margin: 0 5px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.upload-formats small {
+  color: #575762;
+  font-size: 7px;
+}
+
+@media (max-width: 520px) {
+  .dropzone {
+    min-height: 300px;
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .upload-formats {
+    flex-wrap: wrap;
+  }
+
+  .upload-formats small {
+    flex-basis: 100%;
+    margin-top: 6px;
+  }
+
+  .upload-formats i {
+    display: none;
+  }
+}
 @media (max-width: 480px) {
   .size-grid {
     grid-template-columns: 1fr;
