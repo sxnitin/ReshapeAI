@@ -1,10 +1,1 @@
-{
-  "description": "Resize creative assets for Instagram, LinkedIn, YouTube, and web with AI-powered format adaptation, safe-zone previews, batch exports, and session history.",
-  "robots": {
-    "index": false
-  },
-  "accessibility": {
-    "addBypassLinks": false,
-    "ignoreReducedMotion": false
-  }
-}
+{}
