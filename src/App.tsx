@@ -835,9 +835,6 @@ function Review({
       </header>
       <div className="review-summary">
         <div>
-          <span className="ready">
-            <i /> ALL OUTPUTS READY
-          </span>
           <strong>{sizes.length} creatives generated</strong>
           <p>Inspect comparisons, toggle safe zones, or export the complete size pack.</p>
         </div>
