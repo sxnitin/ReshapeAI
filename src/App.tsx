@@ -315,8 +315,7 @@ function Rail({
         </button>
         <span className="brand-pulse" />
         <button className="brand-wordmark" onClick={() => onNavigate("create")}>
-          <strong>RESHAPE</strong>
-          <small>CREATIVE AI</small>
+          <strong>RESHAPE AI</strong>
         </button>
       </div>
       <nav>

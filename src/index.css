@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Matemasie&display=swap");
 @import "tailwindcss";
 
 :root {
@@ -75,6 +75,11 @@ code {
   font: 700 15px "JetBrains Mono";
   transform: skew(-9deg);
   color: var(--lime);
+}
+
+.monogram span {
+  font-family: "Matemasie", cursive;
+  font-size: 18px;
 }
 .rail nav {
   display: flex;
