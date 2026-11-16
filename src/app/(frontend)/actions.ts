@@ -4,15 +4,18 @@ import { cookies } from 'next/headers'
 import sharp from 'sharp'
 
 const DISPLAY_NAME_COOKIE = 'reshape-display-name'
-const API_KEY_COOKIE = 'reshape-openai-key'
+const OPENAI_API_KEY_COOKIE = 'reshape-openai-key'
+const OPENROUTER_API_KEY_COOKIE = 'reshape-openrouter-key'
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 30
 
 export type SettingsActionState = {
   status: 'idle' | 'success' | 'error'
   message?: string
   displayName?: string
-  apiKeyConfigured?: boolean
-  apiKeyHint?: string
+  openAiKeyConfigured?: boolean
+  openAiKeyHint?: string
+  openRouterKeyConfigured?: boolean
+  openRouterKeyHint?: string
 }
 
 const cookieOptions = {
@@ -28,7 +31,8 @@ export async function saveSettings(
   formData: FormData,
 ): Promise<SettingsActionState> {
   const rawName = formData.get('displayName')
-  const rawApiKey = formData.get('apiKey')
+  const rawOpenAiKey = formData.get('openAiApiKey')
+  const rawOpenRouterKey = formData.get('openRouterApiKey')
 
   if (typeof rawName !== 'string') {
     return { status: 'error', message: 'Enter a valid display name.' }
@@ -39,25 +43,41 @@ export async function saveSettings(
     return { status: 'error', message: 'Display name must be between 2 and 50 characters.' }
   }
 
-  const apiKey = typeof rawApiKey === 'string' ? rawApiKey.trim() : ''
-  if (apiKey && (!apiKey.startsWith('sk-') || apiKey.length < 20 || apiKey.length > 512)) {
+  const openAiKey = typeof rawOpenAiKey === 'string' ? rawOpenAiKey.trim() : ''
+  const openRouterKey = typeof rawOpenRouterKey === 'string' ? rawOpenRouterKey.trim() : ''
+  if (
+    openAiKey &&
+    (!openAiKey.startsWith('sk-') || openAiKey.length < 20 || openAiKey.length > 512)
+  ) {
     return { status: 'error', message: 'Enter a valid OpenAI API key beginning with sk-.' }
+  }
+  if (
+    openRouterKey &&
+    (!openRouterKey.startsWith('sk-or-') || openRouterKey.length < 20 || openRouterKey.length > 512)
+  ) {
+    return { status: 'error', message: 'Enter a valid OpenRouter API key beginning with sk-or-.' }
   }
 
   const cookieStore = await cookies()
   cookieStore.set(DISPLAY_NAME_COOKIE, displayName, cookieOptions)
 
-  if (apiKey) {
-    cookieStore.set(API_KEY_COOKIE, apiKey, cookieOptions)
-  }
+  if (openAiKey) cookieStore.set(OPENAI_API_KEY_COOKIE, openAiKey, cookieOptions)
+  if (openRouterKey) cookieStore.set(OPENROUTER_API_KEY_COOKIE, openRouterKey, cookieOptions)
 
-  const configuredKey = apiKey || cookieStore.get(API_KEY_COOKIE)?.value || ''
+  const configuredOpenAiKey = openAiKey || cookieStore.get(OPENAI_API_KEY_COOKIE)?.value || ''
+  const configuredOpenRouterKey =
+    openRouterKey || cookieStore.get(OPENROUTER_API_KEY_COOKIE)?.value || ''
   return {
     status: 'success',
-    message: apiKey ? 'Profile and API key saved securely.' : 'Profile settings saved.',
+    message:
+      openAiKey || openRouterKey
+        ? 'Profile and provider keys saved securely.'
+        : 'Profile settings saved.',
     displayName,
-    apiKeyConfigured: Boolean(configuredKey),
-    apiKeyHint: configuredKey ? configuredKey.slice(-4) : undefined,
+    openAiKeyConfigured: Boolean(configuredOpenAiKey),
+    openAiKeyHint: configuredOpenAiKey ? configuredOpenAiKey.slice(-4) : undefined,
+    openRouterKeyConfigured: Boolean(configuredOpenRouterKey),
+    openRouterKeyHint: configuredOpenRouterKey ? configuredOpenRouterKey.slice(-4) : undefined,
   }
 }
 
@@ -66,11 +86,14 @@ export async function removeApiKey(
   _formData: FormData,
 ): Promise<SettingsActionState> {
   const cookieStore = await cookies()
-  cookieStore.delete(API_KEY_COOKIE)
+  const provider = _formData.get('removeProvider')
+  if (provider === 'openrouter') cookieStore.delete(OPENROUTER_API_KEY_COOKIE)
+  if (provider === 'openai') cookieStore.delete(OPENAI_API_KEY_COOKIE)
   return {
     status: 'success',
-    message: 'API key removed from this device.',
-    apiKeyConfigured: false,
+    message: 'Provider key removed from this device.',
+    openAiKeyConfigured: provider === 'openai' ? false : undefined,
+    openRouterKeyConfigured: provider === 'openrouter' ? false : undefined,
   }
 }
 
@@ -78,12 +101,14 @@ export async function verifyGenerationAccess(): Promise<
   { success: true } | { success: false; message: string }
 > {
   const cookieStore = await cookies()
-  const apiKey = cookieStore.get(API_KEY_COOKIE)?.value
+  const openAiKey = cookieStore.get(OPENAI_API_KEY_COOKIE)?.value
+  const openRouterKey = cookieStore.get(OPENROUTER_API_KEY_COOKIE)?.value
 
-  if (!apiKey) {
+  if (!openRouterKey || !openAiKey) {
     return {
       success: false,
-      message: 'Add your OpenAI API key in Account Settings before generating creatives.',
+      message:
+        'Add both your OpenRouter prompt key and OpenAI image key in Account Settings before generating creatives.',
     }
   }
 
@@ -205,6 +230,57 @@ function modelCanvas(size: RequestedSize): '1024x1024' | '1536x1024' | '1024x153
   return '1024x1024'
 }
 
+async function optimizePromptWithLing(
+  openRouterKey: string,
+  size: RequestedSize,
+  deterministicBrief: string,
+): Promise<string> {
+  const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${openRouterKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'inclusionai/ling-3.2-flash',
+      messages: [
+        {
+          role: 'system',
+          content:
+            'You are a senior creative technologist who writes precise image-edit prompts for adaptive advertising. Rewrite the supplied production brief into one unambiguous prompt. Preserve every requirement, exact dimension, safe-zone percentage, exclusion zone, and brand-protection rule. Do not add commentary, markdown headings, or alternatives. Return only the optimized image-edit prompt.',
+        },
+        {
+          role: 'user',
+          content: `Optimize this ${size.platform} ${size.name} adaptation brief:\n\n${deterministicBrief}`,
+        },
+      ],
+      temperature: 0.15,
+      max_tokens: 1400,
+    }),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(45_000),
+  })
+
+  const result = (await response.json()) as {
+    choices?: Array<{ message?: { content?: string } }>
+    error?: { message?: string }
+  }
+  if (!response.ok) {
+    throw new Error(result.error?.message || `Prompt optimization failed (${response.status}).`)
+  }
+
+  const optimized = result.choices?.[0]?.message?.content?.trim()
+  if (!optimized) throw new Error('The prompt optimizer returned an empty result.')
+
+  return `${optimized}
+
+MANDATORY FINAL CONSTRAINTS
+- Exact target: ${size.w} × ${size.h} pixels at ${size.ratio}.
+- Preserve all source text character-for-character and preserve product, logo, face, and packaging geometry.
+- ${safeZoneInstruction(size)}
+- Return only one flat finished creative with no guide overlays or explanation.`
+}
+
 async function readGeneratedImage(payload: { b64_json?: string; url?: string }): Promise<Buffer> {
   if (payload.b64_json) return Buffer.from(payload.b64_json, 'base64')
   if (payload.url) {
@@ -216,11 +292,12 @@ async function readGeneratedImage(payload: { b64_json?: string; url?: string }):
 }
 
 async function generateOne(
-  apiKey: string,
+  openAiKey: string,
+  openRouterKey: string,
   source: Blob,
   size: RequestedSize,
 ): Promise<GeneratedCreative> {
-  const prompt = buildAdaptivePrompt(size)
+  const prompt = await optimizePromptWithLing(openRouterKey, size, buildAdaptivePrompt(size))
   const providerForm = new FormData()
   providerForm.set('model', 'gpt-image-1')
   providerForm.set('image', source, 'master-creative.png')
@@ -231,7 +308,7 @@ async function generateOne(
 
   const response = await fetch('https://api.openai.com/v1/images/edits', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${apiKey}` },
+    headers: { Authorization: `Bearer ${openAiKey}` },
     body: providerForm,
     cache: 'no-store',
     signal: AbortSignal.timeout(120_000),
@@ -260,11 +337,13 @@ async function generateOne(
 
 export async function generateAdaptiveCreatives(formData: FormData): Promise<GenerationResult> {
   const cookieStore = await cookies()
-  const apiKey = cookieStore.get(API_KEY_COOKIE)?.value
-  if (!apiKey) {
+  const openAiKey = cookieStore.get(OPENAI_API_KEY_COOKIE)?.value
+  const openRouterKey = cookieStore.get(OPENROUTER_API_KEY_COOKIE)?.value
+  if (!openRouterKey || !openAiKey) {
     return {
       success: false,
-      message: 'Add your OpenAI API key in Account Settings before generating creatives.',
+      message:
+        'Add both your OpenRouter prompt key and OpenAI image key in Account Settings before generating creatives.',
     }
   }
 
@@ -309,7 +388,9 @@ export async function generateAdaptiveCreatives(formData: FormData): Promise<Gen
   try {
     const outputs: GeneratedCreative[] = []
     // Generate sequentially to avoid provider rate-limit spikes and preserve predictable ordering.
-    for (const size of sizes) outputs.push(await generateOne(apiKey, source, size))
+    for (const size of sizes) {
+      outputs.push(await generateOne(openAiKey, openRouterKey, source, size))
+    }
     return { success: true, outputs }
   } catch (error) {
     return {

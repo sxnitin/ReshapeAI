@@ -3977,6 +3977,80 @@ button:active:not(:disabled) {
     display: none;
   }
 }
+
+/* Dual-provider generation pipeline */
+.provider-credentials {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 20px;
+}
+
+.provider-credential {
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: #0d0d10;
+}
+
+.provider-credential .provider-card {
+  min-height: 70px;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: #111115;
+}
+
+.provider-credential .settings-fields {
+  padding: 17px 14px 19px;
+}
+
+.provider-logo.openrouter-logo {
+  color: #d8b4fe;
+  font-size: 8px;
+}
+
+.provider-card > span.provider-connected {
+  color: #64d2aa;
+}
+
+.provider-card > span.provider-connected::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 6px var(--green);
+  vertical-align: 1px;
+}
+
+.provider-credential .remove-key-row {
+  min-height: 60px;
+  padding: 0 14px;
+}
+
+.api-settings-card > .security-note {
+  margin-top: 0;
+}
+
+@media (max-width: 900px) {
+  .provider-credentials {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .provider-credentials {
+    padding: 15px;
+  }
+
+  .provider-card > span {
+    display: none;
+  }
+}
 @media (max-width: 480px) {
   .size-grid {
     grid-template-columns: 1fr;

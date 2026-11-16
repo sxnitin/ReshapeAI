@@ -1305,21 +1305,33 @@ function Templates({
 
 function Settings({
   displayName,
-  apiKeyConfigured,
-  apiKeyHint,
+  openAiKeyConfigured,
+  openAiKeyHint,
+  openRouterKeyConfigured,
+  openRouterKeyHint,
   onNameChange,
 }: {
   displayName: string
-  apiKeyConfigured: boolean
-  apiKeyHint?: string
+  openAiKeyConfigured: boolean
+  openAiKeyHint?: string
+  openRouterKeyConfigured: boolean
+  openRouterKeyHint?: string
   onNameChange: (name: string) => void
 }) {
   const initialState: SettingsActionState = { status: 'idle' }
   const [state, action, pending] = useActionState(saveSettings, initialState)
   const [removeState, removeAction, removing] = useActionState(removeApiKey, initialState)
-  const configured =
-    removeState.status === 'success' ? false : (state.apiKeyConfigured ?? apiKeyConfigured)
-  const hint = state.apiKeyHint ?? apiKeyHint
+  const openAiConfigured =
+    removeState.openAiKeyConfigured === false
+      ? false
+      : (state.openAiKeyConfigured ?? openAiKeyConfigured)
+  const openRouterConfigured =
+    removeState.openRouterKeyConfigured === false
+      ? false
+      : (state.openRouterKeyConfigured ?? openRouterKeyConfigured)
+  const openAiHint = state.openAiKeyHint ?? openAiKeyHint
+  const openRouterHint = state.openRouterKeyHint ?? openRouterKeyHint
+  const configured = openAiConfigured && openRouterConfigured
   const feedback = removeState.status !== 'idle' ? removeState : state
 
   useEffect(() => {
@@ -1368,44 +1380,122 @@ function Settings({
               <span>AI</span>
             </div>
             <div>
-              <h2>Image generation API</h2>
-              <p>Connect your own provider key for server-side creative generation.</p>
+              <h2>AI generation pipeline</h2>
+              <p>Connect the prompt optimizer and image model used by adaptive generation.</p>
             </div>
             <span className={`connection-badge ${configured ? 'connected' : ''}`}>
-              <i /> {configured ? 'CONNECTED' : 'NOT CONNECTED'}
+              <i /> {configured ? 'PIPELINE READY' : 'SETUP REQUIRED'}
             </span>
           </div>
 
-          <div className="provider-card">
-            <div className="provider-logo">O</div>
-            <div>
-              <strong>OpenAI</strong>
-              <small>GPT Image · Bring your own key</small>
-            </div>
-            <span>ACTIVE PROVIDER</span>
-          </div>
-
-          <div className="settings-fields">
-            <label>
-              <span>{configured ? 'Replace API key' : 'API key'}</span>
-              <div className="secret-input">
-                <input
-                  name="apiKey"
-                  type="password"
-                  placeholder={
-                    configured && hint ? `Configured ····${hint}` : 'sk-proj-••••••••••••••••'
-                  }
-                  autoComplete="new-password"
-                  minLength={20}
-                  maxLength={512}
-                />
-                <span>
-                  <Icon name="check" size={13} />
-                  SERVER ONLY
+          <div className="provider-credentials">
+            <div className="provider-credential">
+              <div className="provider-card">
+                <div className="provider-logo openrouter-logo">OR</div>
+                <div>
+                  <strong>OpenRouter</strong>
+                  <small>Ling 3.2 Flash · Prompt optimization</small>
+                </div>
+                <span className={openRouterConfigured ? 'provider-connected' : ''}>
+                  {openRouterConfigured ? 'CONNECTED' : 'REQUIRED'}
                 </span>
               </div>
-              <small>Leave blank to keep the currently configured key.</small>
-            </label>
+              <div className="settings-fields">
+                <label>
+                  <span>
+                    {openRouterConfigured ? 'Replace OpenRouter API key' : 'OpenRouter API key'}
+                  </span>
+                  <div className="secret-input">
+                    <input
+                      name="openRouterApiKey"
+                      type="password"
+                      placeholder={
+                        openRouterConfigured && openRouterHint
+                          ? `Configured ····${openRouterHint}`
+                          : 'sk-or-v1-••••••••••••'
+                      }
+                      autoComplete="new-password"
+                      minLength={20}
+                      maxLength={512}
+                    />
+                    <span>
+                      <Icon name="check" size={13} />
+                      SERVER ONLY
+                    </span>
+                  </div>
+                  <small>Used only to optimize the safe-zone prompt for each selected size.</small>
+                </label>
+              </div>
+              {openRouterConfigured && (
+                <div className="remove-key-row">
+                  <div>
+                    <strong>OpenRouter key</strong>
+                    <code>•••• •••• •••• {openRouterHint}</code>
+                  </div>
+                  <button
+                    name="removeProvider"
+                    value="openrouter"
+                    formAction={removeAction}
+                    disabled={removing}
+                  >
+                    {removing ? 'Removing…' : 'Remove key'}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="provider-credential">
+              <div className="provider-card">
+                <div className="provider-logo">O</div>
+                <div>
+                  <strong>OpenAI</strong>
+                  <small>GPT Image · Master creative adaptation</small>
+                </div>
+                <span className={openAiConfigured ? 'provider-connected' : ''}>
+                  {openAiConfigured ? 'CONNECTED' : 'REQUIRED'}
+                </span>
+              </div>
+              <div className="settings-fields">
+                <label>
+                  <span>{openAiConfigured ? 'Replace OpenAI API key' : 'OpenAI API key'}</span>
+                  <div className="secret-input">
+                    <input
+                      name="openAiApiKey"
+                      type="password"
+                      placeholder={
+                        openAiConfigured && openAiHint
+                          ? `Configured ····${openAiHint}`
+                          : 'sk-proj-••••••••••••'
+                      }
+                      autoComplete="new-password"
+                      minLength={20}
+                      maxLength={512}
+                    />
+                    <span>
+                      <Icon name="check" size={13} />
+                      SERVER ONLY
+                    </span>
+                  </div>
+                  <small>Used only to edit the master and generate exact-format outputs.</small>
+                </label>
+              </div>
+              {openAiConfigured && (
+                <div className="remove-key-row">
+                  <div>
+                    <strong>OpenAI key</strong>
+                    <code>•••• •••• •••• {openAiHint}</code>
+                  </div>
+                  <button
+                    name="removeProvider"
+                    value="openai"
+                    formAction={removeAction}
+                    disabled={removing}
+                  >
+                    {removing ? 'Removing…' : 'Remove key'}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="security-note">
@@ -1415,23 +1505,11 @@ function Settings({
             <div>
               <strong>Private by design</strong>
               <p>
-                Your key is stored in a Secure, HttpOnly cookie and is only read by server actions.
-                It is never returned to client JavaScript or saved in Payload.
+                Both keys are stored in Secure, HttpOnly cookies and are only read by server
+                actions. They are never returned to client JavaScript or saved in Payload.
               </p>
             </div>
           </div>
-
-          {configured && (
-            <div className="remove-key-row">
-              <div>
-                <strong>Connected key</strong>
-                <code>•••• •••• •••• {hint}</code>
-              </div>
-              <button formAction={removeAction} disabled={removing}>
-                {removing ? 'Removing…' : 'Remove key'}
-              </button>
-            </div>
-          )}
         </section>
 
         <div className="settings-savebar">
@@ -1565,12 +1643,16 @@ function CustomModal({ onClose, onSave }: { onClose: () => void; onSave: (s: Siz
 
 export default function App({
   initialDisplayName,
-  initialApiKeyConfigured,
-  initialApiKeyHint,
+  initialOpenAiKeyConfigured,
+  initialOpenAiKeyHint,
+  initialOpenRouterKeyConfigured,
+  initialOpenRouterKeyHint,
 }: {
   initialDisplayName: string
-  initialApiKeyConfigured: boolean
-  initialApiKeyHint?: string
+  initialOpenAiKeyConfigured: boolean
+  initialOpenAiKeyHint?: string
+  initialOpenRouterKeyConfigured: boolean
+  initialOpenRouterKeyHint?: string
 }) {
   const [view, setView] = useState<View>('create')
   const [displayName, setDisplayName] = useState(initialDisplayName)
@@ -1637,7 +1719,7 @@ export default function App({
     const result = await generateAdaptiveCreatives(request)
     if (!result.success) {
       setToast(result.message)
-      setView(result.message.includes('API key') ? 'settings' : 'create')
+      setView(result.message.toLowerCase().includes('key') ? 'settings' : 'create')
       return
     }
     setGeneratedImages(
@@ -1731,8 +1813,10 @@ export default function App({
       {view === 'settings' && (
         <Settings
           displayName={displayName}
-          apiKeyConfigured={initialApiKeyConfigured}
-          apiKeyHint={initialApiKeyHint}
+          openAiKeyConfigured={initialOpenAiKeyConfigured}
+          openAiKeyHint={initialOpenAiKeyHint}
+          openRouterKeyConfigured={initialOpenRouterKeyConfigured}
+          openRouterKeyHint={initialOpenRouterKeyHint}
           onNameChange={setDisplayName}
         />
       )}
