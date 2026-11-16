@@ -2666,6 +2666,230 @@ button:active:not(:disabled) {
   transform: rotate(180deg);
 }
 
+.filter-bar {
+  min-height: 64px;
+  height: 64px;
+  overflow: visible;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+}
+
+.filter-bar > .history-search {
+  width: min(560px, 62%);
+  min-height: 44px;
+  flex: 1;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 8px;
+  background: #0c0c0f;
+}
+
+.filter-bar > .history-search:focus-within {
+  border-color: rgba(212, 255, 51, 0.28);
+  box-shadow: 0 0 0 3px rgba(212, 255, 51, 0.04);
+}
+
+.history-filter-actions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.filter-bar .filter-menu-trigger {
+  min-width: 104px;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 13px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: #18181d;
+  color: #c2c2ca;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.035);
+}
+
+.filter-bar .filter-menu-trigger:hover,
+.filter-bar .filter-menu-trigger[aria-expanded="true"] {
+  border-color: rgba(212, 255, 51, 0.3);
+  background: #1c1d18;
+  color: #fff;
+}
+
+.filter-menu-trigger > span {
+  min-width: 17px;
+  height: 17px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--lime);
+  color: #09090b;
+  font: 600 7px "JetBrains Mono";
+}
+
+.filter-bar .clear-filter-button {
+  min-height: 38px;
+  margin-left: 0;
+  padding: 0 10px;
+}
+
+.filter-popover {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + 12px);
+  right: 0;
+  width: 370px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 13px;
+  background: #121216;
+  color: var(--text-primary);
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.72),
+    inset 0 1px rgba(255, 255, 255, 0.06);
+  animation: filter-popover-in 160ms ease-out;
+}
+
+@keyframes filter-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.985);
+  }
+}
+
+.filter-popover > header {
+  min-height: 66px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 17px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: #15151a;
+}
+
+.filter-popover > header > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.filter-popover > header strong {
+  font-size: 11px;
+}
+
+.filter-popover > header small {
+  color: #676772;
+  font-size: 8px;
+}
+
+.filter-popover > header button {
+  width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #71717c;
+  cursor: pointer;
+}
+
+.filter-popover > header button:hover {
+  background: #222229;
+  color: #fff;
+}
+
+.filter-group {
+  padding: 15px 17px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.filter-group > span {
+  display: block;
+  margin-bottom: 10px;
+  color: #686873;
+  font: 500 7px "JetBrains Mono";
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.filter-group > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter-popover .filter-group button {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  background: #19191e;
+  color: #888893;
+  font-size: 8px;
+  cursor: pointer;
+}
+
+.filter-popover .filter-group button:hover {
+  border-color: var(--border-strong);
+  color: #e0e0e4;
+}
+
+.filter-popover .filter-group button.selected {
+  border-color: rgba(212, 255, 51, 0.3);
+  background: rgba(212, 255, 51, 0.08);
+  color: var(--lime);
+}
+
+.filter-popover > footer {
+  min-height: 62px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px 0 17px;
+  background: #0e0e12;
+}
+
+.filter-popover > footer button {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: #777782;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.filter-popover > footer button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.filter-popover > footer .apply-filters {
+  padding: 0 13px;
+  border-radius: 7px;
+  background: var(--lime);
+  color: #09090b;
+  font-weight: 700;
+}
+
+.filter-popover > footer .apply-filters:hover {
+  background: #ddff61;
+}
+
 .modal {
   border-color: var(--border-strong);
   box-shadow:
@@ -3498,6 +3722,16 @@ button:active:not(:disabled) {
     align-items: stretch;
     flex-direction: column;
     gap: 8px;
+  }
+  .filter-bar > .history-search {
+    width: 100%;
+    flex: 0 0 44px;
+  }
+  .history-filter-actions {
+    justify-content: flex-end;
+  }
+  .filter-popover {
+    width: min(370px, calc(100vw - 88px));
   }
   .filter-bar > .history-filters {
     overflow-x: auto;

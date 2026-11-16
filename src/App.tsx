@@ -888,6 +888,7 @@ function History({
   const [platform, setPlatform] = useState("All platforms");
   const [dateRange, setDateRange] = useState("All time");
   const [batchSize, setBatchSize] = useState("All batches");
+  const [filterOpen, setFilterOpen] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 3;
   const filtered = historyRuns.filter((run) => {
@@ -945,38 +946,96 @@ function History({
             <kbd>⌘ K</kbd>
           )}
         </div>
-        <div className="history-filters">
-          <span className="filter-heading">
-            <Icon name="filter" size={14} /> Filters
-          </span>
-          <label className="filter-control">
-            <span>Platform</span>
-            <select value={platform} onChange={(e) => setPlatform(e.target.value)}>
-              <option>All platforms</option>
-              <option>Instagram</option>
-              <option>LinkedIn</option>
-            </select>
-          </label>
-          <label className="filter-control">
-            <span>Date</span>
-            <select value={dateRange} onChange={(e) => setDateRange(e.target.value)}>
-              <option>All time</option>
-              <option>Today</option>
-              <option>Last 7 days</option>
-            </select>
-          </label>
-          <label className="filter-control">
-            <span>Batch size</span>
-            <select value={batchSize} onChange={(e) => setBatchSize(e.target.value)}>
-              <option>All batches</option>
-              <option>Large · 6+ outputs</option>
-              <option>Small · 1–5 outputs</option>
-            </select>
-          </label>
+        <div className="history-filter-actions">
           {hasFilters && (
             <button className="clear-filter-button" onClick={clearFilters}>
-              Clear
+              Clear filters
             </button>
+          )}
+          <button
+            className={`filter-menu-trigger ${hasFilters ? "has-filters" : ""}`}
+            onClick={() => setFilterOpen((open) => !open)}
+            aria-expanded={filterOpen}
+          >
+            <Icon name="filter" size={15} />
+            Filters
+            {hasFilters && (
+              <span>
+                {
+                  [
+                    platform !== "All platforms",
+                    dateRange !== "All time",
+                    batchSize !== "All batches",
+                  ].filter(Boolean).length
+                }
+              </span>
+            )}
+          </button>
+          {filterOpen && (
+            <div className="filter-popover">
+              <header>
+                <div>
+                  <strong>Filter history</strong>
+                  <small>Narrow down generation runs</small>
+                </div>
+                <button onClick={() => setFilterOpen(false)} aria-label="Close filters">
+                  <Icon name="close" size={15} />
+                </button>
+              </header>
+              <div className="filter-group">
+                <span>Platform</span>
+                <div>
+                  {["All platforms", "Instagram", "LinkedIn"].map((option) => (
+                    <button
+                      className={platform === option ? "selected" : ""}
+                      onClick={() => setPlatform(option)}
+                      key={option}
+                    >
+                      {option}
+                      {platform === option && <Icon name="check" size={13} />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="filter-group">
+                <span>Date created</span>
+                <div>
+                  {["All time", "Today", "Last 7 days"].map((option) => (
+                    <button
+                      className={dateRange === option ? "selected" : ""}
+                      onClick={() => setDateRange(option)}
+                      key={option}
+                    >
+                      {option}
+                      {dateRange === option && <Icon name="check" size={13} />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="filter-group">
+                <span>Batch size</span>
+                <div>
+                  {["All batches", "Large · 6+ outputs", "Small · 1–5 outputs"].map((option) => (
+                    <button
+                      className={batchSize === option ? "selected" : ""}
+                      onClick={() => setBatchSize(option)}
+                      key={option}
+                    >
+                      {option}
+                      {batchSize === option && <Icon name="check" size={13} />}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <footer>
+                <button onClick={clearFilters} disabled={!hasFilters}>
+                  Reset all
+                </button>
+                <button className="apply-filters" onClick={() => setFilterOpen(false)}>
+                  Show {filtered.length} results
+                </button>
+              </footer>
+            </div>
           )}
         </div>
       </div>
