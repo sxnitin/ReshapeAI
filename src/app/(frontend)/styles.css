@@ -4469,6 +4469,10 @@ button:active:not(:disabled) {
   font-size: 8px;
 }
 
+.settings-fields .model-id-field {
+  margin-top: 18px;
+}
+
 .provider-card {
   min-height: 66px;
   display: flex;

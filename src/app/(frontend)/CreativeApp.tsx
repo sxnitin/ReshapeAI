@@ -1314,24 +1314,27 @@ function Templates({
 
 function Settings({
   displayName,
-  openAiKeyConfigured,
-  openAiKeyHint,
+  openRouterKeyConfigured,
+  openRouterKeyHint,
+  imageModel,
   onNameChange,
 }: {
   displayName: string
-  openAiKeyConfigured: boolean
-  openAiKeyHint?: string
+  openRouterKeyConfigured: boolean
+  openRouterKeyHint?: string
+  imageModel?: string
   onNameChange: (name: string) => void
 }) {
   const initialState: SettingsActionState = { status: 'idle' }
   const [state, action, pending] = useActionState(saveSettings, initialState)
   const [removeState, removeAction, removing] = useActionState(removeApiKey, initialState)
-  const openAiConfigured =
-    removeState.openAiKeyConfigured === false
+  const openRouterConfigured =
+    removeState.openRouterKeyConfigured === false
       ? false
-      : (state.openAiKeyConfigured ?? openAiKeyConfigured)
-  const openAiHint = state.openAiKeyHint ?? openAiKeyHint
-  const configured = openAiConfigured
+      : (state.openRouterKeyConfigured ?? openRouterKeyConfigured)
+  const openRouterHint = state.openRouterKeyHint ?? openRouterKeyHint
+  const configuredModel = state.imageModel ?? imageModel
+  const configured = openRouterConfigured && Boolean(configuredModel)
   const feedback = removeState.status !== 'idle' ? removeState : state
 
   useEffect(() => {
@@ -1381,7 +1384,7 @@ function Settings({
             </div>
             <div>
               <h2>Image generation API</h2>
-              <p>Connect the image model used by the adaptive generation pipeline.</p>
+              <p>Connect OpenRouter and choose an image-capable model for adaptive generation.</p>
             </div>
             <span className={`connection-badge ${configured ? 'connected' : ''}`}>
               <i /> {configured ? 'PIPELINE READY' : 'SETUP REQUIRED'}
@@ -1391,26 +1394,28 @@ function Settings({
           <div className="provider-credentials">
             <div className="provider-credential">
               <div className="provider-card">
-                <div className="provider-logo">O</div>
+                <div className="provider-logo">OR</div>
                 <div>
-                  <strong>OpenAI</strong>
-                  <small>GPT Image · Master creative adaptation</small>
+                  <strong>OpenRouter</strong>
+                  <small>Configurable multimodal image generation</small>
                 </div>
-                <span className={openAiConfigured ? 'provider-connected' : ''}>
-                  {openAiConfigured ? 'CONNECTED' : 'REQUIRED'}
+                <span className={configured ? 'provider-connected' : ''}>
+                  {configured ? 'READY' : 'SETUP REQUIRED'}
                 </span>
               </div>
               <div className="settings-fields">
                 <label>
-                  <span>{openAiConfigured ? 'Replace OpenAI API key' : 'OpenAI API key'}</span>
+                  <span>
+                    {openRouterConfigured ? 'Replace OpenRouter API key' : 'OpenRouter API key'}
+                  </span>
                   <div className="secret-input">
                     <input
-                      name="openAiApiKey"
+                      name="openRouterApiKey"
                       type="password"
                       placeholder={
-                        openAiConfigured && openAiHint
-                          ? `Configured ····${openAiHint}`
-                          : 'sk-proj-••••••••••••'
+                        openRouterConfigured && openRouterHint
+                          ? `Configured ····${openRouterHint}`
+                          : 'sk-or-v1-••••••••••••'
                       }
                       autoComplete="new-password"
                       minLength={20}
@@ -1421,18 +1426,34 @@ function Settings({
                       SERVER ONLY
                     </span>
                   </div>
-                  <small>Used only to edit the master and generate exact-format outputs.</small>
+                  <small>
+                    Created in OpenRouter Settings → Keys and used only by server actions.
+                  </small>
+                </label>
+                <label className="model-id-field">
+                  <span>Image model ID</span>
+                  <input
+                    name="imageModel"
+                    type="text"
+                    defaultValue={configuredModel}
+                    placeholder="provider/image-model"
+                    autoComplete="off"
+                    maxLength={160}
+                  />
+                  <small>
+                    Must support image input and image output through OpenRouter Chat Completions.
+                  </small>
                 </label>
               </div>
-              {openAiConfigured && (
+              {openRouterConfigured && (
                 <div className="remove-key-row">
                   <div>
-                    <strong>OpenAI key</strong>
-                    <code>•••• •••• •••• {openAiHint}</code>
+                    <strong>OpenRouter key</strong>
+                    <code>•••• •••• •••• {openRouterHint}</code>
                   </div>
                   <button
                     name="removeProvider"
-                    value="openai"
+                    value="openrouter"
                     formAction={removeAction}
                     disabled={removing}
                   >
@@ -1451,7 +1472,7 @@ function Settings({
               <strong>Private by design</strong>
               <p>
                 Your key is stored in a Secure, HttpOnly cookie and is only read by server actions.
-                It is never returned to client JavaScript or saved in Payload.
+                The selected model is validated at generation time and must return an image.
               </p>
             </div>
           </div>
@@ -1503,10 +1524,10 @@ function ApiKeyRequiredModal({ onClose, onSetup }: { onClose: () => void; onSetu
           server-side and can be removed at any time.
         </p>
         <div className="api-key-status-row">
-          <div className="provider-logo">O</div>
+          <div className="provider-logo">OR</div>
           <div>
-            <strong>OpenAI GPT Image</strong>
-            <small>Required for image adaptation</small>
+            <strong>OpenRouter image model</strong>
+            <small>API key and compatible model ID required</small>
           </div>
           <span>
             <i /> NOT CONNECTED
@@ -1636,12 +1657,14 @@ function CustomModal({ onClose, onSave }: { onClose: () => void; onSave: (s: Siz
 
 export default function App({
   initialDisplayName,
-  initialOpenAiKeyConfigured,
-  initialOpenAiKeyHint,
+  initialOpenRouterKeyConfigured,
+  initialOpenRouterKeyHint,
+  initialImageModel,
 }: {
   initialDisplayName: string
-  initialOpenAiKeyConfigured: boolean
-  initialOpenAiKeyHint?: string
+  initialOpenRouterKeyConfigured: boolean
+  initialOpenRouterKeyHint?: string
+  initialImageModel?: string
 }) {
   const [view, setView] = useState<View>('create')
   const [displayName, setDisplayName] = useState(initialDisplayName)
@@ -1826,8 +1849,9 @@ export default function App({
       {view === 'settings' && (
         <Settings
           displayName={displayName}
-          openAiKeyConfigured={initialOpenAiKeyConfigured}
-          openAiKeyHint={initialOpenAiKeyHint}
+          openRouterKeyConfigured={initialOpenRouterKeyConfigured}
+          openRouterKeyHint={initialOpenRouterKeyHint}
+          imageModel={initialImageModel}
           onNameChange={setDisplayName}
         />
       )}

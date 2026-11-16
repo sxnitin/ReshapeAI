@@ -4,15 +4,17 @@ import { cookies } from 'next/headers'
 import sharp from 'sharp'
 
 const DISPLAY_NAME_COOKIE = 'reshape-display-name'
-const OPENAI_API_KEY_COOKIE = 'reshape-openai-key'
+const OPENROUTER_API_KEY_COOKIE = 'reshape-openrouter-key'
+const OPENROUTER_MODEL_COOKIE = 'reshape-openrouter-image-model'
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 30
 
 export type SettingsActionState = {
   status: 'idle' | 'success' | 'error'
   message?: string
   displayName?: string
-  openAiKeyConfigured?: boolean
-  openAiKeyHint?: string
+  openRouterKeyConfigured?: boolean
+  openRouterKeyHint?: string
+  imageModel?: string
 }
 
 const cookieOptions = {
@@ -28,7 +30,8 @@ export async function saveSettings(
   formData: FormData,
 ): Promise<SettingsActionState> {
   const rawName = formData.get('displayName')
-  const rawOpenAiKey = formData.get('openAiApiKey')
+  const rawOpenRouterKey = formData.get('openRouterApiKey')
+  const rawImageModel = formData.get('imageModel')
 
   if (typeof rawName !== 'string') {
     return { status: 'error', message: 'Enter a valid display name.' }
@@ -39,25 +42,38 @@ export async function saveSettings(
     return { status: 'error', message: 'Display name must be between 2 and 50 characters.' }
   }
 
-  const openAiKey = typeof rawOpenAiKey === 'string' ? rawOpenAiKey.trim() : ''
+  const openRouterKey = typeof rawOpenRouterKey === 'string' ? rawOpenRouterKey.trim() : ''
+  const imageModel = typeof rawImageModel === 'string' ? rawImageModel.trim() : ''
   if (
-    openAiKey &&
-    (!openAiKey.startsWith('sk-') || openAiKey.length < 20 || openAiKey.length > 512)
+    openRouterKey &&
+    (!openRouterKey.startsWith('sk-or-') || openRouterKey.length < 20 || openRouterKey.length > 512)
   ) {
-    return { status: 'error', message: 'Enter a valid OpenAI API key beginning with sk-.' }
+    return { status: 'error', message: 'Enter a valid OpenRouter API key beginning with sk-or-.' }
+  }
+  if (
+    imageModel &&
+    (imageModel.length > 160 || !/^[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._:-]*$/i.test(imageModel))
+  ) {
+    return { status: 'error', message: 'Enter a valid OpenRouter model ID such as provider/model.' }
   }
   const cookieStore = await cookies()
   cookieStore.set(DISPLAY_NAME_COOKIE, displayName, cookieOptions)
 
-  if (openAiKey) cookieStore.set(OPENAI_API_KEY_COOKIE, openAiKey, cookieOptions)
+  if (openRouterKey) cookieStore.set(OPENROUTER_API_KEY_COOKIE, openRouterKey, cookieOptions)
+  if (imageModel) cookieStore.set(OPENROUTER_MODEL_COOKIE, imageModel, cookieOptions)
 
-  const configuredOpenAiKey = openAiKey || cookieStore.get(OPENAI_API_KEY_COOKIE)?.value || ''
+  const configuredKey = openRouterKey || cookieStore.get(OPENROUTER_API_KEY_COOKIE)?.value || ''
+  const configuredModel = imageModel || cookieStore.get(OPENROUTER_MODEL_COOKIE)?.value || ''
   return {
     status: 'success',
-    message: openAiKey ? 'Profile and image API key saved securely.' : 'Profile settings saved.',
+    message:
+      openRouterKey || imageModel
+        ? 'Profile and OpenRouter image settings saved.'
+        : 'Profile settings saved.',
     displayName,
-    openAiKeyConfigured: Boolean(configuredOpenAiKey),
-    openAiKeyHint: configuredOpenAiKey ? configuredOpenAiKey.slice(-4) : undefined,
+    openRouterKeyConfigured: Boolean(configuredKey),
+    openRouterKeyHint: configuredKey ? configuredKey.slice(-4) : undefined,
+    imageModel: configuredModel || undefined,
   }
 }
 
@@ -67,11 +83,11 @@ export async function removeApiKey(
 ): Promise<SettingsActionState> {
   const cookieStore = await cookies()
   const provider = _formData.get('removeProvider')
-  if (provider === 'openai') cookieStore.delete(OPENAI_API_KEY_COOKIE)
+  if (provider === 'openrouter') cookieStore.delete(OPENROUTER_API_KEY_COOKIE)
   return {
     status: 'success',
     message: 'Provider key removed from this device.',
-    openAiKeyConfigured: provider === 'openai' ? false : undefined,
+    openRouterKeyConfigured: provider === 'openrouter' ? false : undefined,
   }
 }
 
@@ -79,12 +95,14 @@ export async function verifyGenerationAccess(): Promise<
   { success: true } | { success: false; message: string }
 > {
   const cookieStore = await cookies()
-  const openAiKey = cookieStore.get(OPENAI_API_KEY_COOKIE)?.value
+  const openRouterKey = cookieStore.get(OPENROUTER_API_KEY_COOKIE)?.value
+  const imageModel = cookieStore.get(OPENROUTER_MODEL_COOKIE)?.value
 
-  if (!openAiKey) {
+  if (!openRouterKey || !imageModel) {
     return {
       success: false,
-      message: 'Add your image generation API key in Account Settings before generating creatives.',
+      message:
+        'Add your OpenRouter API key and an image-capable model ID in Account Settings before generating creatives.',
     }
   }
 
@@ -196,55 +214,93 @@ OUTPUT
 - Ensure the protected composition remains correct when the generated image is center-normalized to ${size.w} × ${size.h}.`
 }
 
-function modelCanvas(size: RequestedSize): '1024x1024' | '1536x1024' | '1024x1536' {
+function modelAspect(size: RequestedSize): '1:1' | '3:2' | '2:3' {
   const ratio = size.w / size.h
-  if (ratio > 1.2) return '1536x1024'
-  if (ratio < 0.83) return '1024x1536'
-  return '1024x1024'
+  if (ratio > 1.2) return '3:2'
+  if (ratio < 0.83) return '2:3'
+  return '1:1'
 }
 
-async function readGeneratedImage(payload: { b64_json?: string; url?: string }): Promise<Buffer> {
-  if (payload.b64_json) return Buffer.from(payload.b64_json, 'base64')
-  if (payload.url) {
-    const response = await fetch(payload.url)
-    if (!response.ok) throw new Error('The image provider returned an unreadable result.')
-    return Buffer.from(await response.arrayBuffer())
+async function readGeneratedImage(url: string): Promise<Buffer> {
+  if (url.startsWith('data:image/')) {
+    const comma = url.indexOf(',')
+    if (comma < 0) throw new Error('The OpenRouter model returned malformed image data.')
+    return Buffer.from(
+      url.slice(comma + 1),
+      url.slice(0, comma).includes(';base64') ? 'base64' : 'utf8',
+    )
   }
-  throw new Error('The image provider did not return image data.')
+  const parsed = new URL(url)
+  if (parsed.protocol !== 'https:')
+    throw new Error('The OpenRouter model returned an unsafe image URL.')
+  const response = await fetch(parsed, { signal: AbortSignal.timeout(45_000) })
+  if (!response.ok) throw new Error('The OpenRouter model returned an unreadable image.')
+  return Buffer.from(await response.arrayBuffer())
 }
 
 async function generateOne(
-  openAiKey: string,
+  openRouterKey: string,
+  imageModel: string,
   source: Blob,
   size: RequestedSize,
   masterIndex: number,
 ): Promise<GeneratedCreative> {
   const prompt = buildAdaptivePrompt(size)
-  const providerForm = new FormData()
-  providerForm.set('model', 'gpt-image-1')
-  providerForm.set('image', source, 'master-creative.png')
-  providerForm.set('prompt', prompt)
-  providerForm.set('size', modelCanvas(size))
-  providerForm.set('quality', 'medium')
-  providerForm.set('output_format', 'webp')
+  const sourceBytes = Buffer.from(await source.arrayBuffer())
+  const sourceDataUrl = `data:${source.type};base64,${sourceBytes.toString('base64')}`
 
-  const response = await fetch('https://api.openai.com/v1/images/edits', {
+  const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${openAiKey}` },
-    body: providerForm,
+    headers: {
+      Authorization: `Bearer ${openRouterKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: imageModel,
+      modalities: ['image', 'text'],
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt },
+            { type: 'image_url', image_url: { url: sourceDataUrl } },
+          ],
+        },
+      ],
+      image_config: { aspect_ratio: modelAspect(size) },
+    }),
     cache: 'no-store',
-    signal: AbortSignal.timeout(120_000),
+    signal: AbortSignal.timeout(180_000),
   })
 
   const result = (await response.json()) as {
-    data?: Array<{ b64_json?: string; url?: string }>
+    choices?: Array<{
+      message?: {
+        images?: Array<{ image_url?: { url?: string }; url?: string }>
+        content?: string | Array<{ type?: string; image_url?: { url?: string }; url?: string }>
+      }
+    }>
     error?: { message?: string }
   }
   if (!response.ok) {
-    throw new Error(result.error?.message || `Image generation failed (${response.status}).`)
+    throw new Error(result.error?.message || `OpenRouter generation failed (${response.status}).`)
   }
 
-  const generated = await readGeneratedImage(result.data?.[0] || {})
+  const message = result.choices?.[0]?.message
+  const imageUrl =
+    message?.images?.[0]?.image_url?.url ||
+    message?.images?.[0]?.url ||
+    (Array.isArray(message?.content)
+      ? message.content.find((part) => part.image_url?.url || part.url)?.image_url?.url ||
+        message.content.find((part) => part.image_url?.url || part.url)?.url
+      : undefined)
+  if (!imageUrl) {
+    throw new Error(
+      `The selected OpenRouter model "${imageModel}" did not return an image. Choose a model that supports both image input and image output.`,
+    )
+  }
+
+  const generated = await readGeneratedImage(imageUrl)
   const exactOutput = await sharp(generated)
     .resize(size.w, size.h, { fit: 'cover', position: 'centre' })
     .webp({ quality: 88 })
@@ -259,11 +315,13 @@ async function generateOne(
 
 export async function generateAdaptiveCreatives(formData: FormData): Promise<GenerationResult> {
   const cookieStore = await cookies()
-  const openAiKey = cookieStore.get(OPENAI_API_KEY_COOKIE)?.value
-  if (!openAiKey) {
+  const openRouterKey = cookieStore.get(OPENROUTER_API_KEY_COOKIE)?.value
+  const imageModel = cookieStore.get(OPENROUTER_MODEL_COOKIE)?.value
+  if (!openRouterKey || !imageModel) {
     return {
       success: false,
-      message: 'Add your image generation API key in Account Settings before generating creatives.',
+      message:
+        'Add your OpenRouter API key and an image-capable model ID in Account Settings before generating creatives.',
     }
   }
 
@@ -311,7 +369,7 @@ export async function generateAdaptiveCreatives(formData: FormData): Promise<Gen
     // Generate sequentially to avoid provider rate-limit spikes and preserve predictable ordering.
     for (const [masterIndex, source] of sources.entries()) {
       for (const size of sizes) {
-        outputs.push(await generateOne(openAiKey, source, size, masterIndex))
+        outputs.push(await generateOne(openRouterKey, imageModel, source, size, masterIndex))
       }
     }
     return { success: true, outputs }
