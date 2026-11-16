@@ -266,6 +266,18 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
         <path d="M20 4v16" />
       </>
     ),
+    filter: (
+      <>
+        <path d="M4 6h16M7 12h10M10 18h4" />
+      </>
+    ),
+    calendar: (
+      <>
+        <rect x="3" y="5" width="18" height="16" rx="2" />
+        <path d="M16 3v4M8 3v4M3 10h18" />
+      </>
+    ),
+    chevronRight: <path d="m9 18 6-6-6-6" />,
   };
   return (
     <svg
@@ -873,12 +885,41 @@ function History({
   onToast: (s: string) => void;
 }) {
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("All Runs");
-  const filtered = historyRuns.filter(
-    (r) =>
-      (r.name + r.file).toLowerCase().includes(query.toLowerCase()) &&
-      (filter === "All Runs" || filter === "Batch Runs" || r.platforms.includes(filter)),
-  );
+  const [platform, setPlatform] = useState("All platforms");
+  const [dateRange, setDateRange] = useState("All time");
+  const [batchSize, setBatchSize] = useState("All batches");
+  const [page, setPage] = useState(1);
+  const pageSize = 3;
+  const filtered = historyRuns.filter((run) => {
+    const matchesQuery = (run.name + run.file + run.id).toLowerCase().includes(query.toLowerCase());
+    const matchesPlatform = platform === "All platforms" || run.platforms.includes(platform);
+    const matchesDate =
+      dateRange === "All time" ||
+      (dateRange === "Today" && run.date.startsWith("Today")) ||
+      (dateRange === "Last 7 days" && run.id >= 40);
+    const matchesSize =
+      batchSize === "All batches" ||
+      (batchSize === "Large · 6+ outputs" && run.count >= 6) ||
+      (batchSize === "Small · 1–5 outputs" && run.count < 6);
+    return matchesQuery && matchesPlatform && matchesDate && matchesSize;
+  });
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const visibleRuns = filtered.slice((page - 1) * pageSize, page * pageSize);
+  const hasFilters =
+    query ||
+    platform !== "All platforms" ||
+    dateRange !== "All time" ||
+    batchSize !== "All batches";
+
+  useEffect(() => setPage(1), [query, platform, dateRange, batchSize]);
+
+  const clearFilters = () => {
+    setQuery("");
+    setPlatform("All platforms");
+    setDateRange("All time");
+    setBatchSize("All batches");
+  };
+
   return (
     <main className="main history-main">
       <header className="page-header history-header">
@@ -888,21 +929,65 @@ function History({
         </div>
       </header>
       <div className="filter-bar">
-        <label>
-          <Icon name="search" />
+        <div className="history-search">
+          <Icon name="search" size={17} />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by campaign or filename..."
+            placeholder="Search campaign, batch, or filename"
+            aria-label="Search generation history"
           />
-        </label>
-        <div>
-          {["All Runs", "Instagram", "LinkedIn", "Batch Runs"].map((f) => (
-            <button className={filter === f ? "active" : ""} onClick={() => setFilter(f)} key={f}>
-              {f}
+          {query ? (
+            <button onClick={() => setQuery("")} aria-label="Clear search">
+              <Icon name="close" size={14} />
             </button>
-          ))}
+          ) : (
+            <kbd>⌘ K</kbd>
+          )}
         </div>
+        <div className="history-filters">
+          <span className="filter-heading">
+            <Icon name="filter" size={14} /> Filters
+          </span>
+          <label className="filter-control">
+            <span>Platform</span>
+            <select value={platform} onChange={(e) => setPlatform(e.target.value)}>
+              <option>All platforms</option>
+              <option>Instagram</option>
+              <option>LinkedIn</option>
+            </select>
+          </label>
+          <label className="filter-control">
+            <span>Date</span>
+            <select value={dateRange} onChange={(e) => setDateRange(e.target.value)}>
+              <option>All time</option>
+              <option>Today</option>
+              <option>Last 7 days</option>
+            </select>
+          </label>
+          <label className="filter-control">
+            <span>Batch size</span>
+            <select value={batchSize} onChange={(e) => setBatchSize(e.target.value)}>
+              <option>All batches</option>
+              <option>Large · 6+ outputs</option>
+              <option>Small · 1–5 outputs</option>
+            </select>
+          </label>
+          {hasFilters && (
+            <button className="clear-filter-button" onClick={clearFilters}>
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="history-results-meta">
+        <div>
+          <strong>{filtered.length} runs</strong>
+          <span>{hasFilters ? "matching your filters" : "in your creative archive"}</span>
+        </div>
+        <span>
+          <Icon name="calendar" size={13} /> Sorted by newest
+        </span>
       </div>
       <div className="history-list">
         <div className="list-head">
@@ -910,7 +995,7 @@ function History({
           <span>GENERATED FORMATS</span>
           <span>ACTIONS</span>
         </div>
-        {filtered.map((run) => (
+        {visibleRuns.map((run) => (
           <article className="history-row" key={run.id}>
             <div className="history-source">
               <img src={run.image} alt="" />
@@ -951,6 +1036,42 @@ function History({
           </article>
         ))}
         {!filtered.length && <div className="empty-state">No campaigns match your search.</div>}
+        {!!filtered.length && (
+          <div className="history-pagination">
+            <span>
+              Showing <strong>{(page - 1) * pageSize + 1}</strong>–
+              <strong>{Math.min(page * pageSize, filtered.length)}</strong> of{" "}
+              <strong>{filtered.length}</strong>
+            </span>
+            <div>
+              <button
+                className="pagination-arrow previous"
+                disabled={page === 1}
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                aria-label="Previous page"
+              >
+                <Icon name="chevronRight" size={15} />
+              </button>
+              {Array.from({ length: totalPages }, (_, index) => index + 1).map((number) => (
+                <button
+                  className={page === number ? "active" : ""}
+                  onClick={() => setPage(number)}
+                  key={number}
+                >
+                  {number}
+                </button>
+              ))}
+              <button
+                className="pagination-arrow"
+                disabled={page === totalPages}
+                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                aria-label="Next page"
+              >
+                <Icon name="chevronRight" size={15} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </main>
   );
