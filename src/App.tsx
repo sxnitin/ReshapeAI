@@ -278,6 +278,7 @@ function Icon({ name, size = 18 }: { name: string; size?: number }) {
       </>
     ),
     chevronRight: <path d="m9 18 6-6-6-6" />,
+    chevronDown: <path d="m6 9 6 6 6-6" />,
   };
   return (
     <svg
@@ -440,6 +441,7 @@ function CreateStudio({
   selected,
   loaded,
   image,
+  fileName,
   onLoad,
   onToggle,
   onSelectAll,
@@ -451,6 +453,7 @@ function CreateStudio({
   selected: Set<string>;
   loaded: boolean;
   image: string;
+  fileName: string;
   onLoad: (url?: string, name?: string) => void;
   onToggle: (id: string) => void;
   onSelectAll: () => void;
@@ -527,7 +530,7 @@ function CreateStudio({
                 <div className="lock-badge">
                   <span>◆</span> SUBJECT & TYPOGRAPHY PROTECTED
                 </div>
-                <strong>glow-me_serum_master.png</strong>
+                <strong>{fileName}</strong>
                 <code>1080 × 1080 px · 3.2 MB</code>
               </div>
               <button className="more-btn">
@@ -617,7 +620,15 @@ function CreateStudio({
   );
 }
 
-function Generating({ progress, onSkip }: { progress: number; onSkip: () => void }) {
+function Generating({
+  progress,
+  image,
+  onSkip,
+}: {
+  progress: number;
+  image: string;
+  onSkip: () => void;
+}) {
   const step = progress < 28 ? 0 : progress < 58 ? 1 : 2;
   return (
     <main className="generation-screen">
@@ -634,7 +645,7 @@ function Generating({ progress, onSkip }: { progress: number; onSkip: () => void
           <div className="orbit orbit-tall" />
           <div className="target-corners" />
           <div className="master-visual">
-            <img src={SAMPLE} alt="Master serum creative being analyzed" />
+            <img src={image} alt="Master creative being analyzed" />
             <div className="scanline" />
             <span className="subject-tag">SUBJECT LOCKED</span>
           </div>
@@ -802,17 +813,18 @@ function OutputCard({
 function Review({
   sizes,
   image,
-  run,
+  fileName,
   onBack,
   onToast,
 }: {
   sizes: Size[];
   image: string;
-  run: number;
+  fileName: string;
   onBack: () => void;
   onToast: (s: string) => void;
 }) {
   const [safe, setSafe] = useState(false);
+  const [downloadOpen, setDownloadOpen] = useState(false);
   return (
     <main className="main review-main">
       <header className="review-header">
@@ -821,12 +833,7 @@ function Review({
             <Icon name="back" />
           </button>
           <div>
-            <div className="eyebrow">
-              BATCH #{String(run).padStart(3, "0")} <i /> JUST NOW
-            </div>
-            <h1>
-              {run === 42 ? "Glow&Me Serum Campaign" : historyRuns.find((r) => r.id === run)?.name}
-            </h1>
+            <h1>{fileName}</h1>
           </div>
         </div>
         <div className="review-actions">
@@ -836,12 +843,39 @@ function Review({
               <span />
             </button>
           </label>
-          <button
-            className="download-all"
-            onClick={() => onToast("Batch export ready — Glow&Me_Creatives.zip")}
-          >
-            <Icon name="download" /> Download all <span>.ZIP · 18.4 MB</span>
-          </button>
+          <div className="download-menu">
+            <button
+              className="download-all"
+              onClick={() => setDownloadOpen((open) => !open)}
+              aria-expanded={downloadOpen}
+            >
+              <Icon name="download" /> Download all
+              <span>.ZIP · 18.4 MB</span>
+              <Icon name="chevronDown" size={14} />
+            </button>
+            {downloadOpen && (
+              <div className="download-options">
+                <span>DOWNLOAD FORMAT</span>
+                {[
+                  ["PNG", "Best quality · Transparent"],
+                  ["JPG", "Smaller files · Web ready"],
+                  ["WEBP", "Optimized · Modern web"],
+                ].map(([format, description]) => (
+                  <button
+                    key={format}
+                    onClick={() => {
+                      onToast(`${fileName.replace(/\.[^.]+$/, "")}_${format}.zip downloaded`);
+                      setDownloadOpen(false);
+                    }}
+                  >
+                    <strong>{format}</strong>
+                    <small>{description}</small>
+                    <Icon name="download" size={14} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </header>
       <div className="review-summary">
@@ -862,14 +896,8 @@ function Review({
         </div>
       </div>
       <div className="output-grid">
-        {sizes.map((s, i) => (
-          <OutputCard
-            key={s.id}
-            item={s}
-            image={i % 3 === 2 ? ALT_IMAGES[0] : image}
-            globalSafe={safe}
-            onToast={onToast}
-          />
+        {sizes.map((s) => (
+          <OutputCard key={s.id} item={s} image={image} globalSafe={safe} onToast={onToast} />
         ))}
       </div>
     </main>
@@ -880,7 +908,7 @@ function History({
   onOpen,
   onToast,
 }: {
-  onOpen: (id: number, image: string) => void;
+  onOpen: (image: string, fileName: string) => void;
   onToast: (s: string) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -1080,7 +1108,7 @@ function History({
               </span>
             </div>
             <div className="history-actions">
-              <button className="open-review" onClick={() => onOpen(run.id, run.image)}>
+              <button className="open-review" onClick={() => onOpen(run.image, run.file)}>
                 Open in review
               </button>
               <button
@@ -1357,12 +1385,12 @@ export default function App() {
   const [view, setView] = useState<View>("create");
   const [loaded, setLoaded] = useState(false);
   const [image, setImage] = useState(SAMPLE);
+  const [fileName, setFileName] = useState("glow-me_serum_master.png");
   const [sizes, setSizes] = useState<Size[]>([...baseSizes, ...starterTemplates]);
   const [selected, setSelected] = useState<Set<string>>(defaultSelected);
   const [progress, setProgress] = useState(0);
   const [modal, setModal] = useState(false);
   const [toast, setToast] = useState("");
-  const [run, setRun] = useState(42);
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
 
   const selectedSizes = useMemo(() => sizes.filter((s) => selected.has(s.id)), [sizes, selected]);
@@ -1386,8 +1414,9 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const load = (url = SAMPLE, _name?: string) => {
+  const load = (url = SAMPLE, name = "glow-me_serum_master.png") => {
     setImage(url);
+    setFileName(name);
     setLoaded(true);
   };
   const navigate = (v: View) => setView(v);
@@ -1405,6 +1434,7 @@ export default function App() {
           selected={selected}
           loaded={loaded}
           image={image}
+          fileName={fileName}
           onLoad={load}
           onToggle={(id) =>
             setSelected((prev) => {
@@ -1419,21 +1449,23 @@ export default function App() {
           onGenerate={() => setView("generating")}
         />
       )}
-      {view === "generating" && <Generating progress={progress} onSkip={() => setView("review")} />}
+      {view === "generating" && (
+        <Generating progress={progress} image={image} onSkip={() => setView("review")} />
+      )}
       {view === "review" && (
         <Review
           sizes={selectedSizes.length ? selectedSizes : baseSizes.slice(0, 6)}
           image={image}
-          run={run}
+          fileName={fileName}
           onBack={() => setView("create")}
           onToast={setToast}
         />
       )}
       {view === "history" && (
         <History
-          onOpen={(id, img) => {
-            setRun(id);
+          onOpen={(img, name) => {
             setImage(img);
+            setFileName(name);
             setView("review");
           }}
           onToast={setToast}
