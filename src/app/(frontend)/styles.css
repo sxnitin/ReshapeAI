@@ -3981,7 +3981,7 @@ button:active:not(:disabled) {
 /* Dual-provider generation pipeline */
 .provider-credentials {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding: 20px;
 }
@@ -4004,11 +4004,6 @@ button:active:not(:disabled) {
 
 .provider-credential .settings-fields {
   padding: 17px 14px 19px;
-}
-
-.provider-logo.openrouter-logo {
-  color: #d8b4fe;
-  font-size: 8px;
 }
 
 .provider-card > span.provider-connected {
