@@ -2,9 +2,11 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  generateAdaptiveCreatives,
   removeApiKey,
   saveSettings,
   verifyGenerationAccess,
+  type GeneratedCreative,
   type SettingsActionState,
 } from './actions'
 
@@ -476,7 +478,7 @@ function CreateStudio({
   loaded: boolean
   image: string
   fileName: string
-  onLoad: (url?: string, name?: string) => void
+  onLoad: (url?: string, name?: string, file?: File) => void
   onToggle: (id: string) => void
   onSelectAll: () => void
   onClear: () => void
@@ -487,7 +489,7 @@ function CreateStudio({
   const groups = [...new Set(sizes.map((s) => s.group))]
   const handleFile = (files: FileList | null) => {
     const file = files?.[0]
-    if (file) onLoad(URL.createObjectURL(file), file.name)
+    if (file) onLoad(URL.createObjectURL(file), file.name, file)
   }
   return (
     <main className="main create-main">
@@ -627,7 +629,7 @@ function CreateStudio({
               <code>1</code> Master Creative <b>×</b> <code>{selected.size}</code> Selected Sizes{' '}
               <b>=</b> <em>{selected.size} Outputs</em>
             </strong>
-            <small>Estimated generation time · 8 seconds</small>
+            <small>AI render time varies by format and provider load</small>
           </div>
         </div>
         <button
@@ -645,10 +647,12 @@ function CreateStudio({
 function Generating({
   progress,
   image,
+  count,
   onSkip,
 }: {
   progress: number
   image: string
+  count: number
   onSkip: () => void
 }) {
   const step = progress < 28 ? 0 : progress < 58 ? 1 : 2
@@ -679,7 +683,7 @@ function Generating({
             <i /> Generating your batch
           </div>
           <h1>
-            Adapting across <em>6</em> canvases
+            Adapting across <em>{count}</em> canvases
           </h1>
           <p>
             Our creative engine is extending your world while keeping every product detail and word
@@ -689,7 +693,7 @@ function Generating({
             {[
               'Analyzing subject boundaries & locking typography',
               'Preserving brand logo & product geometry',
-              'Extending studio lighting & background across 6 aspect ratios',
+              `Extending studio lighting & background across ${count} aspect ratios`,
             ].map((text, i) => (
               <div className={`${i < step ? 'done' : i === step ? 'working' : ''}`} key={text}>
                 <span>
@@ -835,12 +839,14 @@ function OutputCard({
 function Review({
   sizes,
   image,
+  generatedImages,
   fileName,
   onBack,
   onToast,
 }: {
   sizes: Size[]
   image: string
+  generatedImages: Record<string, string>
   fileName: string
   onBack: () => void
   onToast: (s: string) => void
@@ -919,7 +925,13 @@ function Review({
       </div>
       <div className="output-grid">
         {sizes.map((s) => (
-          <OutputCard key={s.id} item={s} image={image} globalSafe={safe} onToast={onToast} />
+          <OutputCard
+            key={s.id}
+            item={s}
+            image={generatedImages[s.id] || image}
+            globalSafe={safe}
+            onToast={onToast}
+          />
         ))}
       </div>
     </main>
@@ -1562,6 +1574,8 @@ export default function App({
   const [displayName, setDisplayName] = useState(initialDisplayName)
   const [loaded, setLoaded] = useState(false)
   const [image, setImage] = useState(SAMPLE)
+  const [masterFile, setMasterFile] = useState<File | null>(null)
+  const [generatedImages, setGeneratedImages] = useState<Record<string, string>>({})
   const [fileName, setFileName] = useState('glow-me_serum_master.png')
   const [sizes, setSizes] = useState<Size[]>([...baseSizes, ...starterTemplates])
   const [selected, setSelected] = useState<Set<string>>(defaultSelected)
@@ -1573,16 +1587,9 @@ export default function App({
   const selectedSizes = useMemo(() => sizes.filter((s) => selected.has(s.id)), [sizes, selected])
   useEffect(() => {
     if (view !== 'generating') return
-    setProgress(0)
-    const started = Date.now()
     const timer = window.setInterval(() => {
-      const p = Math.min(100, ((Date.now() - started) / 2500) * 100)
-      setProgress(p)
-      if (p >= 100) {
-        window.clearInterval(timer)
-        window.setTimeout(() => setView('review'), 250)
-      }
-    }, 40)
+      setProgress((current) => Math.min(92, current + Math.max(0.35, (92 - current) * 0.025)))
+    }, 180)
     return () => window.clearInterval(timer)
   }, [view])
   useEffect(() => {
@@ -1591,9 +1598,11 @@ export default function App({
     return () => clearTimeout(t)
   }, [toast])
 
-  const load = (url = SAMPLE, name = 'glow-me_serum_master.png') => {
+  const load = (url = SAMPLE, name = 'glow-me_serum_master.png', file?: File) => {
     setImage(url)
     setFileName(name)
+    setMasterFile(file || null)
+    setGeneratedImages({})
     setLoaded(true)
   }
   const navigate = (v: View) => setView(v)
@@ -1604,7 +1613,38 @@ export default function App({
       setView('settings')
       return
     }
+    const request = new FormData()
+    request.set(
+      'sizes',
+      JSON.stringify(
+        selectedSizes.map(({ id, name, platform, w, h, ratio, safe, rule }) => ({
+          id,
+          name,
+          platform,
+          w,
+          h,
+          ratio,
+          safe,
+          rule,
+        })),
+      ),
+    )
+    if (masterFile) request.set('master', masterFile)
+    setProgress(0)
     setView('generating')
+    const result = await generateAdaptiveCreatives(request)
+    if (!result.success) {
+      setToast(result.message)
+      setView(result.message.includes('API key') ? 'settings' : 'create')
+      return
+    }
+    setGeneratedImages(
+      Object.fromEntries(
+        result.outputs.map((output: GeneratedCreative) => [output.id, output.image]),
+      ),
+    )
+    setProgress(100)
+    window.setTimeout(() => setView('review'), 350)
   }
   return (
     <div className={`app-shell ${sidebarExpanded ? 'sidebar-expanded' : ''}`}>
@@ -1637,12 +1677,18 @@ export default function App({
         />
       )}
       {view === 'generating' && (
-        <Generating progress={progress} image={image} onSkip={() => setView('review')} />
+        <Generating
+          progress={progress}
+          image={image}
+          count={selectedSizes.length}
+          onSkip={() => setView('review')}
+        />
       )}
       {view === 'review' && (
         <Review
           sizes={selectedSizes.length ? selectedSizes : baseSizes.slice(0, 6)}
           image={image}
+          generatedImages={generatedImages}
           fileName={fileName}
           onBack={() => setView('create')}
           onToast={setToast}
@@ -1653,6 +1699,8 @@ export default function App({
           onOpen={(img, name) => {
             setImage(img)
             setFileName(name)
+            setMasterFile(null)
+            setGeneratedImages({})
             setView('review')
           }}
           onToast={setToast}
