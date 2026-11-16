@@ -685,7 +685,7 @@ function Generating({ progress, onSkip }: { progress: number; onSkip: () => void
             <span style={{ width: `${progress}%` }} />
           </div>
           <button className="skip-btn" onClick={onSkip}>
-            Skip / View ready <span>→</span>
+            Skip / View ready
           </button>
         </div>
       </div>
@@ -1082,7 +1082,7 @@ function History({
             </div>
             <div className="history-actions">
               <button className="open-review" onClick={() => onOpen(run.id, run.image)}>
-                Open in review <span>→</span>
+                Open in review
               </button>
               <button
                 className="zip-icon"
