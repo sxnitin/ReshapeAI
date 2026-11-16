@@ -1231,16 +1231,13 @@ code {
   box-shadow: 0 12px 35px #000;
 }
 .creative-visual,
-.creative-visual > img,
-.before-layer,
-.before-layer img {
+.creative-visual > img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-.creative-visual > img,
-.before-layer img {
+.creative-visual > img {
   object-fit: cover;
 }
 .creative-treatment {
@@ -1273,51 +1270,6 @@ code {
   font-size: 5px;
   margin-top: 8px;
   opacity: 0.7;
-}
-.before-layer {
-  filter: grayscale(0.55) brightness(0.68);
-  overflow: hidden;
-}
-.before-layer span {
-  position: absolute;
-  bottom: 8px;
-  left: 8px;
-  background: #09090bb8;
-  padding: 4px;
-  color: #aaa;
-  font: 500 6px 'JetBrains Mono';
-}
-.split-line {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: rgba(255, 255, 255, 0.8);
-  transform: translateX(-50%);
-}
-.split-line button {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  width: 25px;
-  height: 25px;
-  border-radius: 50%;
-  border: 1px solid #fff;
-  background: #16161acc;
-  font-size: 8px;
-  display: grid;
-  place-items: center;
-  white-space: nowrap;
-}
-.split-input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: ew-resize;
-  margin: 0;
 }
 .safe-zone {
   position: absolute;

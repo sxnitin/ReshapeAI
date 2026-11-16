@@ -750,7 +750,7 @@ function Generating({
   )
 }
 
-function CreativeVisual({ image, safe, split }: { image: string; safe: boolean; split: number }) {
+function CreativeVisual({ image, safe }: { image: string; safe: boolean }) {
   return (
     <div className="creative-visual">
       <img src={image} alt="" />
@@ -763,13 +763,6 @@ function CreativeVisual({ image, safe, split }: { image: string; safe: boolean; 
           AMPLIFIED.
         </strong>
         <span>Advanced radiance serum</span>
-      </div>
-      <div className="before-layer" style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}>
-        <img src={image} alt="" />
-        <span>ORIGINAL</span>
-      </div>
-      <div className="split-line" style={{ left: `${split}%` }}>
-        <button>‹ ›</button>
       </div>
       {safe && (
         <div className="safe-zone">
@@ -794,7 +787,6 @@ function OutputCard({
   onToast: (s: string) => void
 }) {
   const [safe, setSafe] = useState(false)
-  const [split, setSplit] = useState(48)
   const [regen, setRegen] = useState(false)
   const visualAspect = Math.max(0.72, Math.min(1.78, item.w / item.h))
   return (
@@ -818,16 +810,7 @@ function OutputCard({
           className={`output-canvas ${regen ? 'regenerating' : ''}`}
           style={{ aspectRatio: visualAspect }}
         >
-          <CreativeVisual image={image} safe={safe || globalSafe} split={split} />
-          <input
-            className="split-input"
-            aria-label="Before and after comparison"
-            type="range"
-            min="8"
-            max="92"
-            value={split}
-            onChange={(e) => setSplit(+e.target.value)}
-          />
+          <CreativeVisual image={image} safe={safe || globalSafe} />
           {regen && (
             <div className="regen-overlay">
               <i className="spinner" /> Re-rendering
