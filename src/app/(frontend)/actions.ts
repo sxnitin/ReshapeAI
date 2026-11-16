@@ -6,6 +6,7 @@ import sharp from 'sharp'
 const DISPLAY_NAME_COOKIE = 'reshape-display-name'
 const OPENROUTER_API_KEY_COOKIE = 'reshape-openrouter-key'
 const OPENROUTER_MODEL_COOKIE = 'reshape-openrouter-image-model'
+const DEFAULT_IMAGE_MODEL = 'google/gemini-2.5-flash-image'
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 30
 
 export type SettingsActionState = {
@@ -63,7 +64,9 @@ export async function saveSettings(
   if (imageModel) cookieStore.set(OPENROUTER_MODEL_COOKIE, imageModel, cookieOptions)
 
   const configuredKey = openRouterKey || cookieStore.get(OPENROUTER_API_KEY_COOKIE)?.value || ''
-  const configuredModel = imageModel || cookieStore.get(OPENROUTER_MODEL_COOKIE)?.value || ''
+  const configuredModel =
+    imageModel || cookieStore.get(OPENROUTER_MODEL_COOKIE)?.value || DEFAULT_IMAGE_MODEL
+  cookieStore.set(OPENROUTER_MODEL_COOKIE, configuredModel, cookieOptions)
   return {
     status: 'success',
     message:
@@ -96,13 +99,12 @@ export async function verifyGenerationAccess(): Promise<
 > {
   const cookieStore = await cookies()
   const openRouterKey = cookieStore.get(OPENROUTER_API_KEY_COOKIE)?.value
-  const imageModel = cookieStore.get(OPENROUTER_MODEL_COOKIE)?.value
+  const imageModel = cookieStore.get(OPENROUTER_MODEL_COOKIE)?.value || DEFAULT_IMAGE_MODEL
 
-  if (!openRouterKey || !imageModel) {
+  if (!openRouterKey) {
     return {
       success: false,
-      message:
-        'Add your OpenRouter API key and an image-capable model ID in Account Settings before generating creatives.',
+      message: 'Add your OpenRouter API key in Account Settings before generating creatives.',
     }
   }
 
@@ -221,6 +223,31 @@ function modelAspect(size: RequestedSize): '1:1' | '3:2' | '2:3' {
   return '1:1'
 }
 
+async function assertImageModelCompatibility(modelId: string): Promise<void> {
+  const response = await fetch('https://openrouter.ai/api/v1/models', {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(15_000),
+  })
+  if (!response.ok) return
+
+  const catalog = (await response.json()) as {
+    data?: Array<{
+      id?: string
+      architecture?: { input_modalities?: string[]; output_modalities?: string[] }
+    }>
+  }
+  const model = catalog.data?.find((entry) => entry.id === modelId)
+  if (!model) throw new Error(`The OpenRouter model "${modelId}" is not currently available.`)
+
+  const inputs = model.architecture?.input_modalities || []
+  const outputs = model.architecture?.output_modalities || []
+  if (!inputs.includes('image') || !outputs.includes('image')) {
+    throw new Error(
+      `The OpenRouter model "${modelId}" is not image-to-image capable. Choose an image model in Account Settings.`,
+    )
+  }
+}
+
 async function readGeneratedImage(url: string): Promise<Buffer> {
   if (url.startsWith('data:image/')) {
     const comma = url.indexOf(',')
@@ -316,12 +343,11 @@ async function generateOne(
 export async function generateAdaptiveCreatives(formData: FormData): Promise<GenerationResult> {
   const cookieStore = await cookies()
   const openRouterKey = cookieStore.get(OPENROUTER_API_KEY_COOKIE)?.value
-  const imageModel = cookieStore.get(OPENROUTER_MODEL_COOKIE)?.value
-  if (!openRouterKey || !imageModel) {
+  const imageModel = cookieStore.get(OPENROUTER_MODEL_COOKIE)?.value || DEFAULT_IMAGE_MODEL
+  if (!openRouterKey) {
     return {
       success: false,
-      message:
-        'Add your OpenRouter API key and an image-capable model ID in Account Settings before generating creatives.',
+      message: 'Add your OpenRouter API key in Account Settings before generating creatives.',
     }
   }
 
@@ -365,6 +391,7 @@ export async function generateAdaptiveCreatives(formData: FormData): Promise<Gen
   }
 
   try {
+    await assertImageModelCompatibility(imageModel)
     const outputs: GeneratedCreative[] = []
     // Generate sequentially to avoid provider rate-limit spikes and preserve predictable ordering.
     for (const [masterIndex, source] of sources.entries()) {

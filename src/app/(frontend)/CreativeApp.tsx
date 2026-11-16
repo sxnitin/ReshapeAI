@@ -1435,13 +1435,21 @@ function Settings({
                   <input
                     name="imageModel"
                     type="text"
+                    list="openrouter-image-models"
                     defaultValue={configuredModel}
                     placeholder="provider/image-model"
                     autoComplete="off"
                     maxLength={160}
                   />
+                  <datalist id="openrouter-image-models">
+                    <option value="google/gemini-2.5-flash-image">Gemini 2.5 Flash Image</option>
+                    <option value="google/gemini-3.1-flash-image">Gemini 3.1 Flash Image</option>
+                    <option value="google/gemini-3-pro-image">Gemini 3 Pro Image</option>
+                    <option value="openai/gpt-5-image-mini">GPT-5 Image Mini</option>
+                    <option value="openai/gpt-5-image">GPT-5 Image</option>
+                  </datalist>
                   <small>
-                    Must support image input and image output through OpenRouter Chat Completions.
+                    Defaults to Gemini 2.5 Flash Image. Text-only models are rejected automatically.
                   </small>
                 </label>
               </div>
