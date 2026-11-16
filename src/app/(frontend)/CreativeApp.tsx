@@ -24,6 +24,13 @@ type Size = {
   rule?: string
 }
 
+type MasterCreative = {
+  id: string
+  url: string
+  name: string
+  file?: File
+}
+
 const SAMPLE =
   'https://images.unsplash.com/photo-1727060663194-1252cc195b69?auto=format&fit=crop&w=1600&q=90'
 const ALT_IMAGES = [
@@ -463,10 +470,9 @@ function SizeCard({
 function CreateStudio({
   sizes,
   selected,
-  loaded,
-  image,
-  fileName,
-  onLoad,
+  masters,
+  onAddMasters,
+  onRemoveMaster,
   onToggle,
   onSelectAll,
   onClear,
@@ -475,10 +481,9 @@ function CreateStudio({
 }: {
   sizes: Size[]
   selected: Set<string>
-  loaded: boolean
-  image: string
-  fileName: string
-  onLoad: (url?: string, name?: string, file?: File) => void
+  masters: MasterCreative[]
+  onAddMasters: (files: File[]) => void
+  onRemoveMaster: (id: string) => void
   onToggle: (id: string) => void
   onSelectAll: () => void
   onClear: () => void
@@ -488,8 +493,9 @@ function CreateStudio({
   const input = useRef<HTMLInputElement>(null)
   const groups = [...new Set(sizes.map((s) => s.group))]
   const handleFile = (files: FileList | null) => {
-    const file = files?.[0]
-    if (file) onLoad(URL.createObjectURL(file), file.name, file)
+    if (!files) return
+    onAddMasters(Array.from(files))
+    if (input.current) input.current.value = ''
   }
   return (
     <main className="main create-main">
@@ -508,7 +514,7 @@ function CreateStudio({
             <p>Upload your source design</p>
           </div>
         </div>
-        {!loaded ? (
+        {masters.length === 0 ? (
           <div
             className="dropzone"
             onClick={() => input.current?.click()}
@@ -522,6 +528,7 @@ function CreateStudio({
               ref={input}
               type="file"
               accept="image/png,image/jpeg,image/webp"
+              multiple
               hidden
               onChange={(e) => handleFile(e.target.files)}
             />
@@ -529,7 +536,7 @@ function CreateStudio({
               <Icon name="upload" size={22} />
             </div>
             <div className="upload-copy">
-              <strong>Drop your master creative here</strong>
+              <strong>Drop up to 4 master creatives here</strong>
               <span>
                 We’ll analyze the layout, protect key elements, and adapt it intelligently.
               </span>
@@ -549,29 +556,40 @@ function CreateStudio({
             </div>
           </div>
         ) : (
-          <div className="uploaded-row">
-            <article className="master-card">
-              <img src={image} alt="Glow and Me serum master creative" />
-              <div className="master-info">
-                <div className="lock-badge">
-                  <span>◆</span> SUBJECT & TYPOGRAPHY PROTECTED
+          <div className="uploaded-row multi-master-row">
+            {masters.map((master, index) => (
+              <article className="master-card" key={master.id}>
+                <img src={master.url} alt={master.name} />
+                <div className="master-info">
+                  <div className="lock-badge">
+                    <span>◆</span> MASTER {index + 1} · PROTECTED
+                  </div>
+                  <strong>{master.name}</strong>
+                  <code>
+                    {master.file ? `${(master.file.size / 1024 / 1024).toFixed(1)} MB` : 'ARCHIVED'}
+                  </code>
                 </div>
-                <strong>{fileName}</strong>
-                <code>1080 × 1080 px · 3.2 MB</code>
-              </div>
-              <button className="more-btn">
-                <Icon name="dots" />
+                <button
+                  className="more-btn remove-master"
+                  onClick={() => onRemoveMaster(master.id)}
+                  aria-label={`Remove ${master.name}`}
+                >
+                  <Icon name="close" size={15} />
+                </button>
+              </article>
+            ))}
+            {masters.length < 4 && (
+              <button className="add-more" onClick={() => input.current?.click()}>
+                <Icon name="plus" />
+                <span>Add more images</span>
+                <small>{4 - masters.length} slots remaining</small>
               </button>
-            </article>
-            <button className="add-more" onClick={() => input.current?.click()}>
-              <Icon name="plus" />
-              <span>Add more images</span>
-              <small>Batch process</small>
-            </button>
+            )}
             <input
               ref={input}
               type="file"
-              accept="image/*"
+              accept="image/png,image/jpeg,image/webp"
+              multiple
               hidden
               onChange={(e) => handleFile(e.target.files)}
             />
@@ -628,15 +646,16 @@ function CreateStudio({
           </span>
           <div>
             <strong>
-              <code>1</code> Master Creative <b>×</b> <code>{selected.size}</code> Selected Sizes{' '}
-              <b>=</b> <em>{selected.size} Outputs</em>
+              <code>{masters.length}</code> Master {masters.length === 1 ? 'Creative' : 'Creatives'}{' '}
+              <b>×</b> <code>{selected.size}</code> Selected Sizes <b>=</b>{' '}
+              <em>{masters.length * selected.size} Outputs</em>
             </strong>
             <small>AI render time varies by format and provider load</small>
           </div>
         </div>
         <button
           className="generate-btn"
-          disabled={!loaded || selected.size === 0}
+          disabled={masters.length === 0 || selected.size === 0}
           onClick={onGenerate}
         >
           Generate Creatives
@@ -765,11 +784,13 @@ function OutputCard({
   item,
   globalSafe,
   image,
+  masterName,
   onToast,
 }: {
   item: Size
   globalSafe: boolean
   image: string
+  masterName: string
   onToast: (s: string) => void
 }) {
   const [safe, setSafe] = useState(false)
@@ -783,6 +804,7 @@ function OutputCard({
           <strong>
             {item.platform} {item.name}
           </strong>
+          <span className="output-master-name">{masterName}</span>
           <code>
             {item.w} × {item.h} · {item.ratio}
           </code>
@@ -840,21 +862,20 @@ function OutputCard({
 
 function Review({
   sizes,
-  image,
+  masters,
   generatedImages,
-  fileName,
   onBack,
   onToast,
 }: {
   sizes: Size[]
-  image: string
+  masters: MasterCreative[]
   generatedImages: Record<string, string>
-  fileName: string
   onBack: () => void
   onToast: (s: string) => void
 }) {
   const [safe, setSafe] = useState(false)
   const [downloadOpen, setDownloadOpen] = useState(false)
+  const reviewTitle = masters.length === 1 ? masters[0]?.name : `${masters.length} master creatives`
   return (
     <main className="main review-main">
       <header className="review-header">
@@ -863,7 +884,7 @@ function Review({
             <Icon name="back" />
           </button>
           <div>
-            <h1>{fileName}</h1>
+            <h1>{reviewTitle}</h1>
           </div>
         </div>
         <div className="review-actions">
@@ -894,7 +915,9 @@ function Review({
                   <button
                     key={format}
                     onClick={() => {
-                      onToast(`${fileName.replace(/\.[^.]+$/, '')}_${format}.zip downloaded`)
+                      onToast(
+                        `${masters.length === 1 ? masters[0].name.replace(/\.[^.]+$/, '') : 'creative-batch'}_${format}.zip downloaded`,
+                      )
                       setDownloadOpen(false)
                     }}
                   >
@@ -910,12 +933,12 @@ function Review({
       </header>
       <div className="review-summary">
         <div>
-          <strong>{sizes.length} creatives generated</strong>
+          <strong>{masters.length * sizes.length} creatives generated</strong>
           <p>Inspect comparisons, toggle safe zones, or export the complete size pack.</p>
         </div>
         <div className="summary-stats">
           <span>
-            <strong>{sizes.length}</strong> FORMATS
+            <strong>{masters.length * sizes.length}</strong> OUTPUTS
           </span>
           <span>
             <strong>4K</strong> MAX QUALITY
@@ -926,15 +949,18 @@ function Review({
         </div>
       </div>
       <div className="output-grid">
-        {sizes.map((s) => (
-          <OutputCard
-            key={s.id}
-            item={s}
-            image={generatedImages[s.id] || image}
-            globalSafe={safe}
-            onToast={onToast}
-          />
-        ))}
+        {masters.flatMap((master, masterIndex) =>
+          sizes.map((size) => (
+            <OutputCard
+              key={`${master.id}:${size.id}`}
+              item={size}
+              image={generatedImages[`${masterIndex}:${size.id}`] || master.url}
+              masterName={master.name}
+              globalSafe={safe}
+              onToast={onToast}
+            />
+          )),
+        )}
       </div>
     </main>
   )
@@ -1636,11 +1662,8 @@ export default function App({
 }) {
   const [view, setView] = useState<View>('create')
   const [displayName, setDisplayName] = useState(initialDisplayName)
-  const [loaded, setLoaded] = useState(false)
-  const [image, setImage] = useState(SAMPLE)
-  const [masterFile, setMasterFile] = useState<File | null>(null)
+  const [masters, setMasters] = useState<MasterCreative[]>([])
   const [generatedImages, setGeneratedImages] = useState<Record<string, string>>({})
-  const [fileName, setFileName] = useState('glow-me_serum_master.png')
   const [sizes, setSizes] = useState<Size[]>([...baseSizes, ...starterTemplates])
   const [selected, setSelected] = useState<Set<string>>(defaultSelected)
   const [progress, setProgress] = useState(0)
@@ -1663,12 +1686,36 @@ export default function App({
     return () => clearTimeout(t)
   }, [toast])
 
-  const load = (url = SAMPLE, name = 'glow-me_serum_master.png', file?: File) => {
-    setImage(url)
-    setFileName(name)
-    setMasterFile(file || null)
+  const addMasters = (files: File[]) => {
+    const supported = files.filter(
+      (file) =>
+        ['image/png', 'image/jpeg', 'image/webp'].includes(file.type) &&
+        file.size <= 10 * 1024 * 1024,
+    )
+    const available = Math.max(0, 4 - masters.length)
+    const accepted = supported.slice(0, available)
+    if (accepted.length < files.length) {
+      setToast('Up to 4 PNG, JPG, or WEBP files under 10 MB each are supported')
+    }
+    if (!accepted.length) return
+    setMasters((current) => [
+      ...current,
+      ...accepted.map((file) => ({
+        id: `${file.name}-${file.lastModified}-${crypto.randomUUID()}`,
+        name: file.name,
+        url: URL.createObjectURL(file),
+        file,
+      })),
+    ])
     setGeneratedImages({})
-    setLoaded(true)
+  }
+  const removeMaster = (id: string) => {
+    setMasters((current) => {
+      const removed = current.find((master) => master.id === id)
+      if (removed?.file) URL.revokeObjectURL(removed.url)
+      return current.filter((master) => master.id !== id)
+    })
+    setGeneratedImages({})
   }
   const navigate = (v: View) => setView(v)
   const beginGeneration = async () => {
@@ -1693,7 +1740,9 @@ export default function App({
         })),
       ),
     )
-    if (masterFile) request.set('master', masterFile)
+    masters.forEach((master) => {
+      if (master.file) request.append('masters', master.file)
+    })
     setProgress(0)
     setView('generating')
     const result = await generateAdaptiveCreatives(request)
@@ -1728,10 +1777,9 @@ export default function App({
         <CreateStudio
           sizes={sizes}
           selected={selected}
-          loaded={loaded}
-          image={image}
-          fileName={fileName}
-          onLoad={load}
+          masters={masters}
+          onAddMasters={addMasters}
+          onRemoveMaster={removeMaster}
           onToggle={(id) =>
             setSelected((prev) => {
               const n = new Set(prev)
@@ -1748,17 +1796,16 @@ export default function App({
       {view === 'generating' && (
         <Generating
           progress={progress}
-          image={image}
-          count={selectedSizes.length}
+          image={masters[0]?.url || SAMPLE}
+          count={masters.length * selectedSizes.length}
           onSkip={() => setView('review')}
         />
       )}
       {view === 'review' && (
         <Review
           sizes={selectedSizes.length ? selectedSizes : baseSizes.slice(0, 6)}
-          image={image}
+          masters={masters}
           generatedImages={generatedImages}
-          fileName={fileName}
           onBack={() => setView('create')}
           onToast={setToast}
         />
@@ -1766,9 +1813,7 @@ export default function App({
       {view === 'history' && (
         <History
           onOpen={(img, name) => {
-            setImage(img)
-            setFileName(name)
-            setMasterFile(null)
+            setMasters([{ id: `history-${name}`, name, url: img }])
             setGeneratedImages({})
             setView('review')
           }}

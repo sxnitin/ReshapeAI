@@ -112,9 +112,6 @@ export type GenerationResult =
   | { success: true; outputs: GeneratedCreative[] }
   | { success: false; message: string }
 
-const SAMPLE_IMAGE_URL =
-  'https://images.unsplash.com/photo-1727060663194-1252cc195b69?auto=format&fit=crop&w=1600&q=90'
-
 function isRequestedSize(value: unknown): value is RequestedSize {
   if (!value || typeof value !== 'object') return false
   const size = value as Partial<RequestedSize>
@@ -220,6 +217,7 @@ async function generateOne(
   openAiKey: string,
   source: Blob,
   size: RequestedSize,
+  masterIndex: number,
 ): Promise<GeneratedCreative> {
   const prompt = buildAdaptivePrompt(size)
   const providerForm = new FormData()
@@ -253,7 +251,7 @@ async function generateOne(
     .toBuffer()
 
   return {
-    id: size.id,
+    id: `${masterIndex}:${size.id}`,
     image: `data:image/webp;base64,${exactOutput.toString('base64')}`,
     prompt,
   }
@@ -289,29 +287,32 @@ export async function generateAdaptiveCreatives(formData: FormData): Promise<Gen
     return { success: false, message: 'Choose between 1 and 12 valid output sizes.' }
   }
 
-  const submittedFile = formData.get('master')
-  let source: Blob
-  if (submittedFile instanceof File && submittedFile.size > 0) {
+  const submittedFiles = formData.getAll('masters')
+  if (submittedFiles.length < 1 || submittedFiles.length > 4) {
+    return { success: false, message: 'Upload between 1 and 4 master creatives.' }
+  }
+
+  const sources: File[] = []
+  for (const submittedFile of submittedFiles) {
+    if (!(submittedFile instanceof File) || submittedFile.size < 1) {
+      return { success: false, message: 'One of the master creative files is invalid.' }
+    }
     if (!['image/png', 'image/jpeg', 'image/webp'].includes(submittedFile.type)) {
       return { success: false, message: 'The master creative must be PNG, JPG, or WEBP.' }
     }
     if (submittedFile.size > 10 * 1024 * 1024) {
-      return { success: false, message: 'The master creative must be smaller than 10 MB.' }
+      return { success: false, message: 'Each master creative must be smaller than 10 MB.' }
     }
-    source = submittedFile
-  } else {
-    const sampleResponse = await fetch(SAMPLE_IMAGE_URL, { cache: 'force-cache' })
-    if (!sampleResponse.ok) {
-      return { success: false, message: 'The sample master creative could not be loaded.' }
-    }
-    source = await sampleResponse.blob()
+    sources.push(submittedFile)
   }
 
   try {
     const outputs: GeneratedCreative[] = []
     // Generate sequentially to avoid provider rate-limit spikes and preserve predictable ordering.
-    for (const size of sizes) {
-      outputs.push(await generateOne(openAiKey, source, size))
+    for (const [masterIndex, source] of sources.entries()) {
+      for (const size of sizes) {
+        outputs.push(await generateOne(openAiKey, source, size, masterIndex))
+      }
     }
     return { success: true, outputs }
   } catch (error) {

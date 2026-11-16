@@ -57,7 +57,7 @@ const nextConfig: NextConfig = {
     // at the local dev server. Allow only that exact platform-provisioned host.
     serverActions: {
       allowedOrigins: makePublicPreviewOrigin ? [makePublicPreviewOrigin] : [],
-      bodySizeLimit: '12mb',
+      bodySizeLimit: '42mb',
     },
   },
   env: {

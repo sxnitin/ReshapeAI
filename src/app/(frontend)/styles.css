@@ -3978,6 +3978,75 @@ button:active:not(:disabled) {
   }
 }
 
+/* Multi-master batches */
+.uploaded-row.multi-master-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.multi-master-row .master-card,
+.multi-master-row .add-more {
+  min-width: 0;
+  height: 132px;
+}
+
+.multi-master-row .master-card img {
+  width: 110px;
+  height: 110px;
+  flex: 0 0 110px;
+}
+
+.multi-master-row .master-info strong {
+  max-width: min(220px, 20vw);
+}
+
+.multi-master-row .remove-master {
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.multi-master-row .remove-master:hover {
+  border-color: rgba(239, 104, 104, 0.18);
+  background: rgba(239, 104, 104, 0.06);
+  color: #df8585;
+}
+
+.output-master-name {
+  max-width: 280px;
+  overflow: hidden;
+  color: #777782;
+  font-size: 7px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .uploaded-row.multi-master-row {
+    grid-template-columns: 1fr;
+  }
+
+  .multi-master-row .master-info strong {
+    max-width: 50vw;
+  }
+}
+
+@media (max-width: 520px) {
+  .multi-master-row .master-card img {
+    width: 92px;
+    height: 110px;
+    flex-basis: 92px;
+  }
+
+  .multi-master-row .master-info strong {
+    max-width: 42vw;
+  }
+}
+
 /* Missing API key guard */
 .api-key-backdrop {
   z-index: 120;
