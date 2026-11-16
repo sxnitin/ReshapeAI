@@ -611,7 +611,7 @@ function CreateStudio({
           disabled={!loaded || selected.size === 0}
           onClick={onGenerate}
         >
-          Generate {selected.size} Creatives <span>→</span>
+          Generate Creatives
         </button>
       </div>
     </main>
